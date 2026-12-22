@@ -1,5 +1,8 @@
 """Arte isométrico original de NEXUS LAB, sin descargas ni servicios externos.
 
+Conserva la ilustración 2.5D anterior y los retratos de las fichas. La oficina
+orbital actual se construye en lib/features/office/game/three_d/ con mallas 3D.
+
 Uso: python3 tools/generate_iso_art.py (requiere Pillow).
 Se dibuja a 2x para suavizar bordes. Suelo, objetos y avatares se precalculan;
 Python no se ejecuta en Flutter. La proyección conserva las coordenadas actuales.
@@ -346,7 +349,7 @@ ROOMS = [
     Room(18, 31, 30, 41, "OPERACIONES", "08  /  CONECTAR", "sage", "#8fbaa6"),
     Room(33, 31, 45, 41, "CAFETERÍA", "09  /  TOMAR UN RESPIRO", "wood", "#d8bb93"),
     Room(48, 5, 59, 18, "LOUNGE", "10  /  COMPARTIR IDEAS", "wood", "#a8b894"),
-    Room(48, 24, 61, 42, "NEXUS CLUB", "11  /  DESCONECTAR", "club", "#b0a7cc"),
+    Room(48, 24, 61, 42, "CLUB", "11  /  DESCONECTAR", "club", "#b0a7cc"),
 ]
 
 
@@ -467,7 +470,7 @@ def floor_scene():
                 bounds = (min(p[0] for p in beam), min(p[1] for p in beam),
                           max(p[0] for p in beam), max(p[1] for p in beam))
                 s.haze(bounds, (255, 244, 209, 45), 8, beam)
-        if room.name not in ("CAFETERÍA", "NEXUS CLUB"):
+        if room.name not in ("CAFETERÍA", "CLUB"):
             color = {"wood": "#a4b2a0", "sage": "#92aca0", "blue": "#8ca9ae", "clay": "#b59c89"}[room.kind]
             rug(s, x + 2, y + 3.2, w - 3.5, h - 4.1, color)
     for x in (16.2, 31.2, 46.2):

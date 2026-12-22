@@ -18,7 +18,7 @@
 		</data>
 		<key>Assets.car</key>
 		<data>
-		p75tfx8nrVCwCCYQEDHIMQoCwRk=
+		0sHVTjAaHohKgWp2fC6dR+y3QvM=
 		</data>
 		<key>Base.lproj/LaunchScreen.storyboardc/01J-lp-oVM-view-Ze5-6b-2t3.nib</key>
 		<data>
@@ -46,7 +46,7 @@
 		</data>
 		<key>Frameworks/App.framework/App</key>
 		<data>
-		PnZgo07f3CW1loxp0Ryral4D9+k=
+		j5O/IzPRz07rkQYUIf3XYlULHZk=
 		</data>
 		<key>Frameworks/App.framework/Info.plist</key>
 		<data>
@@ -54,11 +54,11 @@
 		</data>
 		<key>Frameworks/App.framework/_CodeSignature/CodeResources</key>
 		<data>
-		bNP5eR2CdLGsO5awFs3wsHGUXsk=
+		OKgKbNskl4xQi1fKamS1v1NNba0=
 		</data>
 		<key>Frameworks/App.framework/flutter_assets/AssetManifest.bin</key>
 		<data>
-		qJEV2oRiSw5yLlfkduBaodo2Lz0=
+		vlfaNYAF6XSkT1mSkLQbDxnUBaA=
 		</data>
 		<key>Frameworks/App.framework/flutter_assets/FontManifest.json</key>
 		<data>
@@ -74,63 +74,75 @@
 		</data>
 		<key>Frameworks/App.framework/flutter_assets/assets/images/agent_atlas.png</key>
 		<data>
-		5KWY2To/LoLrsqXKyBw8K+v1fNw=
+		jEhw+k6t0XvyXtBWLiTwuve7hu0=
 		</data>
 		<key>Frameworks/App.framework/flutter_assets/assets/images/agent_atlas_label.png</key>
 		<data>
-		HAo5CDk9mWpTfapQ1PZkJZXxp+U=
+		PyCmjK10nDCWgl5WoiVut1sjmbY=
 		</data>
 		<key>Frameworks/App.framework/flutter_assets/assets/images/agent_byte.png</key>
 		<data>
-		AgDu+R5PbWbJeE1FjXuVmu5h9RA=
+		QppqQ13/+zedDCWbd7hlwDJlz18=
 		</data>
 		<key>Frameworks/App.framework/flutter_assets/assets/images/agent_byte_label.png</key>
 		<data>
-		9kxGwj9//CSDwo1VHCh5VfJ+tN8=
+		2TL1oOPty1VF2CEAhfvSWVBxc8Y=
 		</data>
 		<key>Frameworks/App.framework/flutter_assets/assets/images/agent_echo.png</key>
 		<data>
-		LR6RQV//LPmVe6V1OeKoItEsaJg=
+		dWMhAAgytiAuCR07nL4H8ePs350=
 		</data>
 		<key>Frameworks/App.framework/flutter_assets/assets/images/agent_echo_label.png</key>
 		<data>
-		ZCX1K2FYWxxD+X43fFOSTQtaQjs=
+		tNSueLrselMujGema07KPsX2iak=
 		</data>
 		<key>Frameworks/App.framework/flutter_assets/assets/images/agent_luna.png</key>
 		<data>
-		Ldoy11DScTSUDkYhqtH5SOGFSqE=
+		EjwVUjW98Sdi9I+qfLtYhESzBPk=
 		</data>
 		<key>Frameworks/App.framework/flutter_assets/assets/images/agent_luna_label.png</key>
 		<data>
-		DZMnd9trW8HXfVD7fDONGvFbGXo=
+		2lS4nA8mHlslcW43iaVBnx7J8tM=
 		</data>
 		<key>Frameworks/App.framework/flutter_assets/assets/images/agent_nova.png</key>
 		<data>
-		evz/uHlYbPXxQKeJV5iaXDxLr64=
+		el6Kg2d1HBLSQ9fUxsjmMzQ71c0=
 		</data>
 		<key>Frameworks/App.framework/flutter_assets/assets/images/agent_nova_label.png</key>
 		<data>
-		LWYC4quv14gxgEZ3y7IiNdemVSQ=
+		tT8Usk973ZxMksjUhSVeHOJBWT0=
 		</data>
 		<key>Frameworks/App.framework/flutter_assets/assets/images/agent_ops.png</key>
 		<data>
-		AMJKFVSE3izG0RTO1+n8Pz7s6mc=
+		pEYEQmTiBGefnsZxRe4LGx20BFU=
 		</data>
 		<key>Frameworks/App.framework/flutter_assets/assets/images/agent_ops_label.png</key>
 		<data>
-		fZaiOP5t04A1VWFoR+SRIETDPYA=
+		V8qUJYMQCKODGyg0P9aca62GMYM=
 		</data>
 		<key>Frameworks/App.framework/flutter_assets/assets/images/agent_vision.png</key>
 		<data>
-		oGcGVmJdlafXbt0UJ2b86nXN/PI=
+		A14OPzU6Xxl4RIWgYJk5ZvV8TPw=
 		</data>
 		<key>Frameworks/App.framework/flutter_assets/assets/images/agent_vision_label.png</key>
 		<data>
-		jzbYo7STsAvwEm/VbD6LAHIVU3M=
+		gIC4fIR/I2NTztT2Sz5ekq6Jz1Y=
 		</data>
 		<key>Frameworks/App.framework/flutter_assets/assets/images/nexus_world.png</key>
 		<data>
-		oxBraeTaH2C7ixEiih5TsTdVB40=
+		vYUiwz27OfFStFunh4PoDykBE/Y=
+		</data>
+		<key>Frameworks/App.framework/flutter_assets/assets/images/office_floor.png</key>
+		<data>
+		pj7tc3I7cuORezE/89fyiSG1/WA=
+		</data>
+		<key>Frameworks/App.framework/flutter_assets/assets/images/office_objects.png</key>
+		<data>
+		YW0nqSJDQSkU0I0KvofSWUuunnE=
+		</data>
+		<key>Frameworks/App.framework/flutter_assets/assets/images/office_scene.json</key>
+		<data>
+		tHj+8WFYiqa+VSa5N2SsjyTExtE=
 		</data>
 		<key>Frameworks/App.framework/flutter_assets/fonts/MaterialIcons-Regular.otf</key>
 		<data>
@@ -142,7 +154,7 @@
 		</data>
 		<key>Frameworks/App.framework/flutter_assets/kernel_blob.bin</key>
 		<data>
-		uj8U1RQHoasM6WFu70/TGjBAO5c=
+		JJz6j57FQTuC8/f3dmFQB//GsE0=
 		</data>
 		<key>Frameworks/App.framework/flutter_assets/shaders/ink_sparkle.frag</key>
 		<data>
@@ -258,7 +270,7 @@
 		</data>
 		<key>Info.plist</key>
 		<data>
-		EygOg7pbMfOBlIgY4as7Z1kSWjI=
+		XVU3IEPMTrGXrxPIuPMZQZgwhVQ=
 		</data>
 		<key>PkgInfo</key>
 		<data>
@@ -266,15 +278,15 @@
 		</data>
 		<key>Runner.debug.dylib</key>
 		<data>
-		rijIM15Ofq4/G0S/X0Zy5OIFgv0=
+		xOnlGBun6z+5DWdX8DPzxEQtwEM=
 		</data>
 		<key>__preview.dylib</key>
 		<data>
-		HWw3CJ5yqR78pJhYu+aYMZSvxX0=
+		Y7xt1i0cZqbFOphxjlxhT8UyGjQ=
 		</data>
 		<key>embedded.mobileprovision</key>
 		<data>
-		EbyPSHco2zbeEj3zS0lBBdyKfSM=
+		nVSZv4N7+zi6WAsVnGr/y809IdM=
 		</data>
 	</dict>
 	<key>files2</key>
@@ -304,7 +316,7 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			pKoyRbDpgaVteNKuFsoPE4DxtASzOifo2oXIdhAlTpI=
+			WkvY4eTDyBDXHcztwPPoRaz/xxJRUtHAC9kiQeyeFH0=
 			</data>
 		</dict>
 		<key>Base.lproj/LaunchScreen.storyboardc/01J-lp-oVM-view-Ze5-6b-2t3.nib</key>
@@ -353,7 +365,7 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			sYuNF83PIn+19QmtSC2QWjfhlYa7MOkSUfxnxKBPfWg=
+			g7GAl/nuWD+JUP3naS59GsuibcooXpvbGXw6htDKFmU=
 			</data>
 		</dict>
 		<key>Frameworks/App.framework/Info.plist</key>
@@ -367,14 +379,14 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			jK2ft32/Pc84P33GORtpovcNd7zRWlNMkOHriho600w=
+			KcY/IGPQA/KDcPHb5uVg7ufFCmjH4aLY5YH4HVUzML0=
 			</data>
 		</dict>
 		<key>Frameworks/App.framework/flutter_assets/AssetManifest.bin</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			F2c5ntWqDPhIcITCb1vAA5yBSda8NJ1W/d09h0xS7Cs=
+			oF0hnAMMvdgeAUfEtUcHk9RGApd2LnfhDEJkMuk0m4c=
 			</data>
 		</dict>
 		<key>Frameworks/App.framework/flutter_assets/FontManifest.json</key>
@@ -402,105 +414,126 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			cbzhm/KTyzpexBMzXL/vTpj5WfXrSCct8St4i+tUklU=
+			kHkon6EBiVuSdcN48VuFOGE78WgzIA8YTRKNg3P7IMA=
 			</data>
 		</dict>
 		<key>Frameworks/App.framework/flutter_assets/assets/images/agent_atlas_label.png</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			+c5wHY8deHbutTNCoPc99mNKnxnzs43tOSmNOahk+5k=
+			hhuaVGJBf5BjbeyF0RyCzgItD9O3EW5xCBPFCxSUAoU=
 			</data>
 		</dict>
 		<key>Frameworks/App.framework/flutter_assets/assets/images/agent_byte.png</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			dMdm4ZrQVlzWYPwAaJe8P5juWo1WtYTXf+uJN73Wwnk=
+			GrSqbrRGgVx7KfIoXP0Ppkhc0yigvo4i5Dm0ELMBtDg=
 			</data>
 		</dict>
 		<key>Frameworks/App.framework/flutter_assets/assets/images/agent_byte_label.png</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			0UBPeg4h4NhCBLkTJ9RlLPR0qeAPOhSpnQA8yZGfDs0=
+			7tY9k+EwxqK62NV1Ae7O3gyGJcjJcU0rgX3X5SOd+A4=
 			</data>
 		</dict>
 		<key>Frameworks/App.framework/flutter_assets/assets/images/agent_echo.png</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			mEh28LfsS5KMcwdLhptddmYrEx/0gVIClTNNjZnN0hU=
+			9SUxgFHsXGFzyRd8LkruJUQ6aVvXvO8zhcLxuqk/4Xs=
 			</data>
 		</dict>
 		<key>Frameworks/App.framework/flutter_assets/assets/images/agent_echo_label.png</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			9LgCAKWx1JYOJ8rR9r1dNRtlDBa+RMaM+IzLBacU4kg=
+			t0jV74anMk/3Kg+s8CQqM4avDt3Oeo9Hc4TRxMLXtW0=
 			</data>
 		</dict>
 		<key>Frameworks/App.framework/flutter_assets/assets/images/agent_luna.png</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			sgqZ9+92AnL4p0zeiJmOk8QUaoFpQc4CC/VqwPGISiM=
+			4JFe+nlgfCWVplyQBPT6Dm3vfhCfKW1vi6V837hhV9A=
 			</data>
 		</dict>
 		<key>Frameworks/App.framework/flutter_assets/assets/images/agent_luna_label.png</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			+DY3lMLivA0vpdIQyJl2p0iMJlQ6R/6JEF2bqRMFP7s=
+			LtlM70xLT1hu2KTKy04Hvy521tQE8CGR/MQwY3R4+Cc=
 			</data>
 		</dict>
 		<key>Frameworks/App.framework/flutter_assets/assets/images/agent_nova.png</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			cvSzy2oaf+Sw967LH/AkwmL6XY3hHkjlV5o00YkKEPk=
+			IDZjJCD6sAVcW0O2oCop1h1Mt8FlfY8BUQyJiTQ9xLM=
 			</data>
 		</dict>
 		<key>Frameworks/App.framework/flutter_assets/assets/images/agent_nova_label.png</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			4MfsuhxmJ7pJRwuQzLwTt26esKAx091gc5L2NnRQpPM=
+			aIfU+T1lflI7iIpIJ+X+xaryQPCOblZNmQaTD292rJA=
 			</data>
 		</dict>
 		<key>Frameworks/App.framework/flutter_assets/assets/images/agent_ops.png</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			DJ1o+wyVRlZFF97NYsekUqnz9gNhTY/sbgOBDTRrNY0=
+			PcQ44rLY52ke6p0cZOwjwaSIwBU0K/Wy5VgGW1Xkpqo=
 			</data>
 		</dict>
 		<key>Frameworks/App.framework/flutter_assets/assets/images/agent_ops_label.png</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			Yn8syhN6S+dLVW7G0hRQzziokFy5MAyTG8uMTm5lqIs=
+			paDYd25DZxj03k0xPPAHe1MryqvSWOFaN+J6/cuBys8=
 			</data>
 		</dict>
 		<key>Frameworks/App.framework/flutter_assets/assets/images/agent_vision.png</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			INyTNbtjdjSb676aC24GJ0rNJgN0cjue+Y8TN1t2gEs=
+			61IrynOScS8PJ2JHVcaqZ4LJq2HrYqkhHN+t63oBVuU=
 			</data>
 		</dict>
 		<key>Frameworks/App.framework/flutter_assets/assets/images/agent_vision_label.png</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			kMD/wixgyP9ud9NUB0DPdxbg5jGtGl8afZxz7wtV1Fc=
+			bP/mnBkzakm86sMe/VB/FujbLyZLxGZo+lPRjqgH/NQ=
 			</data>
 		</dict>
 		<key>Frameworks/App.framework/flutter_assets/assets/images/nexus_world.png</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			m8KQLE2GFk1p8iNaREg/chgPca8nh1GX4sRWfO2sO3Y=
+			D9NbLOLjelQLTN7c5Q+0No0qfGV+09MoVHalAooOSjk=
+			</data>
+		</dict>
+		<key>Frameworks/App.framework/flutter_assets/assets/images/office_floor.png</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			6PkToFcdMNb8pK/oItkSwN6sBUlqHEVbtEz6RrUi2PE=
+			</data>
+		</dict>
+		<key>Frameworks/App.framework/flutter_assets/assets/images/office_objects.png</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			TWfwc6pzVxCBb02TmGqBxMtIJ4fqWsoZiR5kufb8hoo=
+			</data>
+		</dict>
+		<key>Frameworks/App.framework/flutter_assets/assets/images/office_scene.json</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			6h0xPDtZgUGZbSo5IfXbKwWqQfFgc+CzJnCY03Qqcc8=
 			</data>
 		</dict>
 		<key>Frameworks/App.framework/flutter_assets/fonts/MaterialIcons-Regular.otf</key>
@@ -521,7 +554,7 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			kZAC3udbJh5zi6PFk7AHz6ITRen8T5iGpDfeKj38430=
+			51sruymx8w27SurLjO7AzOkJqrEe8omZz2RZK4kGzZw=
 			</data>
 		</dict>
 		<key>Frameworks/App.framework/flutter_assets/shaders/ink_sparkle.frag</key>
@@ -724,21 +757,21 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			chdm8PAyZ/b2bq4u35YoN+kY5stNaN58LgPiRdWoEL0=
+			Nk3whmvyz9dS/Q5JwWz0RgRZh8xEeB9cEgXsiuwSHEc=
 			</data>
 		</dict>
 		<key>__preview.dylib</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			4gfrevN7voctXcFoufRaRxYZ72LJgzbfHHefdWK1dqU=
+			HnTUDUBmjw4KkV6Da1IA62DZyuvJXjFnpzzqTItLq7w=
 			</data>
 		</dict>
 		<key>embedded.mobileprovision</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			9z4OjmI0177Qnt9EZnrvxBuMQa8/uMgdPH9IT8O7wq8=
+			J9RfTGhBFNHnyEET9Gtwlw5mKO6/1SRqUVAoJRa6RdY=
 			</data>
 		</dict>
 	</dict>

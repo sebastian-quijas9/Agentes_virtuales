@@ -1,5 +1,5 @@
 name: nexus_lab
-description: NEXUS LAB - Oficina isométrica 2.5D con Flutter y Flame.
+description: NEXUS LAB - Oficina 3D con cámara orbital, muebles editables y club animado.
 publish_to: none
 version: 0.3.0+3
 
@@ -10,6 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
   flame: ^1.38.2
+  shared_preferences: ^2.5.3
 
 dev_dependencies:
   flutter_test:

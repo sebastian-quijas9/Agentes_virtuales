@@ -13,7 +13,7 @@ class NexusLabApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'NEXUS LAB',
+        title: 'SGQ LAB',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           brightness: Brightness.dark,

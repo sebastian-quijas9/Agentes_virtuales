@@ -1,0 +1,1 @@
+ /Users/sebastian_garcia/Documents/Agentes_virtuales/.dart_tool/flutter_build/6e5076324b3fbaf75af352e49a07a920/native_assets.json: 

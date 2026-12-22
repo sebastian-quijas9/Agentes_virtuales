@@ -3,9 +3,17 @@ import 'package:flutter/material.dart';
 import '../domain/agent_profile.dart';
 
 class AgentDetailSheet extends StatelessWidget {
-  const AgentDetailSheet({super.key, required this.agent});
+  const AgentDetailSheet(
+      {super.key,
+      required this.agent,
+      this.isDancing = false,
+      this.location,
+      this.onToggleClub});
 
   final AgentProfile agent;
+  final bool isDancing;
+  final String? location;
+  final VoidCallback? onToggleClub;
 
   @override
   Widget build(BuildContext context) {
@@ -65,10 +73,28 @@ class AgentDetailSheet extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               Wrap(spacing: 8, runSpacing: 8, children: [
-                Chip(label: Text(agent.workState)),
-                Chip(label: Text(agent.socialState)),
+                Chip(label: Text(isDancing ? 'DESCANSO' : agent.workState)),
+                Chip(
+                    label: Text(isDancing
+                        ? 'BAILANDO'
+                        : agent.socialState == 'BAILANDO'
+                            ? 'DESCANSANDO'
+                            : agent.socialState)),
               ]),
+              if (onToggleClub != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: FilledButton.icon(
+                    onPressed: onToggleClub,
+                    icon: Icon(isDancing
+                        ? Icons.meeting_room_outlined
+                        : Icons.nightlife_rounded),
+                    label:
+                        Text(isDancing ? 'Salir del club' : 'Enviar al club'),
+                  ),
+                ),
               const SizedBox(height: 10),
+              if (location != null) _section('UBICACIÓN', location!),
               _section('DEPARTAMENTO', agent.department),
               _section('TAREA ACTUAL (MOCK)', agent.currentTask),
               _section('PERSONALIDAD', agent.personality),
