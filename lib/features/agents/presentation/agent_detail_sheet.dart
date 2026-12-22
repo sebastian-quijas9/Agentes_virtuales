@@ -1,0 +1,111 @@
+import 'package:flutter/material.dart';
+
+import '../domain/agent_profile.dart';
+
+class AgentDetailSheet extends StatelessWidget {
+  const AgentDetailSheet({super.key, required this.agent});
+
+  final AgentProfile agent;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 12, 22, 26),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  height: 4,
+                  width: 40,
+                  decoration: BoxDecoration(
+                    color: Colors.white24,
+                    borderRadius: BorderRadius.circular(100),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  Container(
+                    width: 56,
+                    height: 64,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF304E50),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Image.asset(
+                      'assets/images/agent_${agent.id}.png',
+                      filterQuality: FilterQuality.high,
+                      fit: BoxFit.contain,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(agent.name,
+                            style: Theme.of(context).textTheme.titleLarge),
+                        Text(agent.role,
+                            style: const TextStyle(color: Colors.white70)),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Cerrar',
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                Chip(label: Text(agent.workState)),
+                Chip(label: Text(agent.socialState)),
+              ]),
+              const SizedBox(height: 10),
+              _section('DEPARTAMENTO', agent.department),
+              _section('TAREA ACTUAL (MOCK)', agent.currentTask),
+              _section('PERSONALIDAD', agent.personality),
+              const Text('HISTORIAL SIMULADO',
+                  style: TextStyle(
+                      color: Color(0xFF86D8CD), fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              ...agent.recentActivity.map((item) => Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(children: [
+                      const Icon(Icons.check_circle_outline,
+                          size: 16, color: Color(0xFF82D3C3)),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text(item)),
+                    ]),
+                  )),
+              const SizedBox(height: 8),
+              const Text(
+                  'Esta información es simulada. Todavía no hay backend conectado.',
+                  style: TextStyle(fontSize: 12, color: Colors.white54)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _section(String title, String value) => Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title,
+              style: const TextStyle(
+                  fontSize: 11,
+                  color: Color(0xFF86D8CD),
+                  fontWeight: FontWeight.bold)),
+          const SizedBox(height: 4),
+          Text(value),
+        ]),
+      );
+}

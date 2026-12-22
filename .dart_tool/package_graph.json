@@ -5,9 +5,9 @@
   "packages": [
     {
       "name": "nexus_lab",
-      "version": "1.0.0+1",
+      "version": "0.3.0+3",
       "dependencies": [
-        "cupertino_icons",
+        "flame",
         "flutter"
       ],
       "devDependencies": [
@@ -17,7 +17,7 @@
     },
     {
       "name": "flutter_lints",
-      "version": "6.0.0",
+      "version": "5.0.0",
       "dependencies": [
         "lints"
       ]
@@ -41,9 +41,15 @@
       ]
     },
     {
-      "name": "cupertino_icons",
-      "version": "1.0.9",
-      "dependencies": []
+      "name": "flame",
+      "version": "1.38.2",
+      "dependencies": [
+        "collection",
+        "flutter",
+        "meta",
+        "ordered_set",
+        "vector_math"
+      ]
     },
     {
       "name": "flutter",
@@ -59,7 +65,7 @@
     },
     {
       "name": "lints",
-      "version": "6.1.0",
+      "version": "5.1.1",
       "dependencies": []
     },
     {
@@ -145,6 +151,11 @@
         "string_scanner",
         "term_glyph"
       ]
+    },
+    {
+      "name": "ordered_set",
+      "version": "8.0.1",
+      "dependencies": []
     },
     {
       "name": "sky_engine",
