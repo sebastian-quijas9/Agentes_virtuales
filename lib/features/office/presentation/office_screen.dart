@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flame/game.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../agents/data/mock_agent_repository.dart';
 import '../../agents/domain/agent_profile.dart';
@@ -22,8 +23,8 @@ class OfficeScreen extends StatefulWidget {
 class _OfficeScreenState extends State<OfficeScreen> {
   late final NexusOfficeGame _game;
   Offset _previous = Offset.zero;
-  double _startDistance = 29, _startYaw = .78;
-  bool _draggingFurniture = false;
+  double _previousScale = 1, _previousRotation = 0;
+  int _pointerCount = 0;
 
   @override
   void initState() {
@@ -40,40 +41,44 @@ class _OfficeScreenState extends State<OfficeScreen> {
 
   void _scaleStart(ScaleStartDetails details) {
     _previous = details.localFocalPoint;
-    _startDistance = _game.camera3d.distance;
-    _startYaw = _game.camera3d.yaw;
-    if (_game.interaction == OfficeInteraction.furnish &&
-        details.pointerCount < 2) {
-      _game.beginFurnitureDrag(_previous);
-      _draggingFurniture = _game.selected != null;
-    }
+    _previousScale = 1;
+    _previousRotation = 0;
+    _pointerCount = details.pointerCount;
   }
 
   void _scaleUpdate(ScaleUpdateDetails details) {
     final point = details.localFocalPoint;
-    if (details.pointerCount > 1) {
-      if (_draggingFurniture) {
-        _game.endFurnitureDrag();
-        _draggingFurniture = false;
-      }
+    final scale =
+        details.scale.isFinite && details.scale > 0 ? details.scale : 1.0;
+    final rotation =
+        details.rotation.isFinite ? details.rotation : _previousRotation;
+    if (_pointerCount != details.pointerCount) {
+      // Añadir o retirar un dedo cambia el centro del gesto: tomar una nueva
+      // referencia evita convertir ese cambio en un salto de cámara.
+      _previous = point;
+      _previousScale = scale;
+      _previousRotation = rotation;
+      _pointerCount = details.pointerCount;
+      return;
+    }
+    // Dos dedos y los gestos de trackpad comparten desplazamiento y zoom.
+    if (details.pointerCount != 1) {
+      _game.setDistance(_game.camera3d.distance * _previousScale / scale);
+      final turn =
+          (rotation - _previousRotation + math.pi) % (math.pi * 2) - math.pi;
+      _game.camera3d.yaw -= turn;
       _game.panBetween(_previous, point);
-      _game.setDistance(_startDistance / math.max(.1, details.scale));
-      _game.camera3d.yaw = _startYaw - details.rotation;
-    } else if (_draggingFurniture) {
-      _game.dragFurnitureTo(point);
-    } else if (_game.interaction == OfficeInteraction.orbit) {
-      _game.orbitBy(point - _previous);
+    } else if (HardwareKeyboard.instance.isShiftPressed) {
+      _game.panBetween(_previous, point);
     } else {
-      _game.panBetween(_previous, point);
+      _game.orbitBy(point - _previous);
     }
     _previous = point;
+    _previousScale = scale;
+    _previousRotation = rotation;
   }
 
   void _tap(TapUpDetails details) {
-    if (_game.interaction == OfficeInteraction.furnish) {
-      _game.selectAt(details.localPosition);
-      return;
-    }
     final agent = _game.agentAt(details.localPosition);
     if (agent != null) _showAgent(agent);
   }
@@ -81,28 +86,31 @@ class _OfficeScreenState extends State<OfficeScreen> {
   void _showAgent(AgentProfile agent) {
     final runtime =
         _game.scene.agents.firstWhere((a) => a.profile.id == agent.id);
-    final location = officeRooms
-        .where((r) => r.contains(runtime.position.x, runtime.position.z))
-        .firstOrNull
-        ?.name;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: const Color(0xFF1C313E),
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (sheetContext) => AgentDetailSheet(
+      builder: (sheetContext) => ValueListenableBuilder<int>(
+        valueListenable: _game.changes,
+        builder: (context, value, child) => AgentDetailSheet(
           agent: agent,
           isDancing: runtime.dancing,
-          location: location,
+          isWalking: runtime.walking,
+          destinationName: runtime.destinationName,
+          location:
+              _game.navigation.roomAt(runtime.position)?.name ?? 'Pasillo',
           onToggleClub: () {
             Navigator.pop(sheetContext);
-            if (runtime.dancing) {
+            if (runtime.inClub) {
               _game.returnFromClub(agent.id);
             } else {
               _game.sendToClub(agent.id);
             }
-          }),
+          },
+        ),
+      ),
     );
   }
 
@@ -175,7 +183,8 @@ class _OfficeScreenState extends State<OfficeScreen> {
         body: LayoutBuilder(builder: (context, constraints) {
           _game.updateViewport(
               Size(constraints.maxWidth, constraints.maxHeight),
-              pixelRatio: MediaQuery.devicePixelRatioOf(context));
+              pixelRatio: MediaQuery.devicePixelRatioOf(context),
+              viewPadding: MediaQuery.paddingOf(context));
           return Stack(children: [
             Positioned.fill(
                 child: ClipRect(
@@ -189,10 +198,6 @@ class _OfficeScreenState extends State<OfficeScreen> {
                 behavior: HitTestBehavior.opaque,
                 onScaleStart: _scaleStart,
                 onScaleUpdate: _scaleUpdate,
-                onScaleEnd: (_) {
-                  _game.endFurnitureDrag();
-                  _draggingFurniture = false;
-                },
                 onTapUp: _tap,
                 onDoubleTap: _game.resetCamera,
                 child: GameWidget(
@@ -244,10 +249,6 @@ class _OfficeScreenState extends State<OfficeScreen> {
                             Expanded(
                                 child: Text(_game.notice!,
                                     style: const TextStyle(fontSize: 11))),
-                            if (_game.saveFailed)
-                              TextButton(
-                                  onPressed: _game.persistLayout,
-                                  child: const Text('Guardar')),
                           ]))),
                 Align(
                     alignment: Alignment.bottomCenter,
@@ -282,54 +283,22 @@ class _OfficeScreenState extends State<OfficeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                Text('NEXUS',
+                Text('SGQ',
                     style: TextStyle(
                         fontSize: 19,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 2.4)),
-                Text('WORKSPACE / 3D',
+                Text('WORKSPACE',
                     style: TextStyle(
                         fontSize: 8,
                         letterSpacing: 1.6,
                         color: Color(0xFFB9CDC4))),
               ])),
-          TextButton.icon(
-              onPressed: () => _game.focusRoom(clubRoom),
-              style: TextButton.styleFrom(
-                  foregroundColor: const Color(0xFFE0CCF7),
-                  backgroundColor: const Color(0xE039304C),
-                  padding: const EdgeInsets.symmetric(horizontal: 11)),
-              icon: const Icon(Icons.equalizer_rounded, size: 18),
-              label: Text('Club · ${_game.dancingCount}',
-                  style: const TextStyle(fontSize: 11))),
-          PopupMenuButton<String>(
-              tooltip: 'Opciones de la oficina',
-              icon: const Icon(Icons.more_vert, size: 22),
-              onSelected: (action) {
-                switch (action) {
-                  case 'walls':
-                    _game.toggleWalls();
-                  case 'camera':
-                    _game.resetCamera();
-                  case 'layout':
-                    _game.restoreDefaultLayout();
-                  case 'walk':
-                    _game.toggleAtlasWalk();
-                }
-              },
-              itemBuilder: (_) => [
-                    const PopupMenuItem(
-                        value: 'camera', child: Text('Recentrar cámara')),
-                    PopupMenuItem(
-                        value: 'walls',
-                        child: Text(_game.wallsVisible
-                            ? 'Ocultar paredes'
-                            : 'Mostrar paredes')),
-                    const PopupMenuItem(
-                        value: 'walk', child: Text('Mover ATLAS')),
-                    const PopupMenuItem(
-                        value: 'layout', child: Text('Restaurar distribución')),
-                  ]),
+          IconButton(
+            tooltip: 'Recentrar cámara',
+            onPressed: _game.resetCamera,
+            icon: const Icon(Icons.center_focus_strong_rounded, size: 22),
+          ),
         ]),
       );
 
@@ -347,19 +316,8 @@ class _OfficeScreenState extends State<OfficeScreen> {
       );
 
   Widget _controls() {
-    final editing = _game.interaction == OfficeInteraction.furnish;
-    final item = _game.selected;
-    final helper = switch (_game.interaction) {
-      OfficeInteraction.orbit =>
-        'Arrastra para girar · Dos dedos para mover y acercar',
-      OfficeInteraction.pan =>
-        'Arrastra para desplazarte · Pellizca para acercar',
-      OfficeInteraction.furnish => item == null
-          ? 'Toca un mueble y arrástralo para acomodarlo'
-          : 'Arrastra para mover · Usa los botones para ajustar',
-    };
     return Container(
-      padding: const EdgeInsets.fromLTRB(10, 10, 10, 9),
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 9),
       decoration: BoxDecoration(
           color: const Color(0xF2233D46),
           borderRadius: BorderRadius.circular(22),
@@ -369,66 +327,6 @@ class _OfficeScreenState extends State<OfficeScreen> {
                 color: Color(0x33081219), blurRadius: 22, offset: Offset(0, 8))
           ]),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        SizedBox(
-            width: double.infinity,
-            child: SegmentedButton<OfficeInteraction>(
-              expandedInsets: EdgeInsets.zero,
-              showSelectedIcon: false,
-              segments: const [
-                ButtonSegment(
-                    value: OfficeInteraction.orbit,
-                    icon: Icon(Icons.threed_rotation_rounded, size: 17),
-                    label: Text('Girar')),
-                ButtonSegment(
-                    value: OfficeInteraction.pan,
-                    icon: Icon(Icons.pan_tool_outlined, size: 16),
-                    label: Text('Mover')),
-                ButtonSegment(
-                    value: OfficeInteraction.furnish,
-                    icon: Icon(Icons.chair_outlined, size: 17),
-                    label: Text('Amueblar')),
-              ],
-              selected: {_game.interaction},
-              onSelectionChanged: (values) =>
-                  _game.setInteraction(values.first),
-              style: SegmentedButton.styleFrom(
-                  selectedBackgroundColor: const Color(0xFFB9D4C3),
-                  selectedForegroundColor: const Color(0xFF203F3A),
-                  foregroundColor: const Color(0xFFCFDDD2),
-                  textStyle: const TextStyle(fontSize: 10),
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 5),
-                  side: const BorderSide(color: Color(0x447FA497))),
-            )),
-        if (editing) ...[
-          const SizedBox(height: 7),
-          Row(children: [
-            Expanded(
-                child: Text(item?.label ?? 'Selecciona un mueble',
-                    style: const TextStyle(
-                        fontSize: 12, fontWeight: FontWeight.w600),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis)),
-            _tool('Deshacer cambio', Icons.undo_rounded,
-                _game.canUndo ? _game.undoLayout : null),
-          ]),
-          if (item != null)
-            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              _tool('Girar mueble 15° a la izquierda', Icons.rotate_left,
-                  () => _game.rotateSelected(-math.pi / 12)),
-              _tool('Mover mueble a la izquierda', Icons.arrow_back_rounded,
-                  () => _game.nudgeSelected(const Offset(-1, 0))),
-              _tool('Mover mueble hacia arriba', Icons.arrow_upward_rounded,
-                  () => _game.nudgeSelected(const Offset(0, -1))),
-              _tool('Mover mueble hacia abajo', Icons.arrow_downward_rounded,
-                  () => _game.nudgeSelected(const Offset(0, 1))),
-              _tool('Mover mueble a la derecha', Icons.arrow_forward_rounded,
-                  () => _game.nudgeSelected(const Offset(1, 0))),
-              _tool('Girar mueble 15° a la derecha', Icons.rotate_right,
-                  () => _game.rotateSelected()),
-            ]),
-        ],
-        const SizedBox(height: 4),
         Row(children: [
           _tool('Girar cámara a la izquierda', Icons.rotate_left_rounded,
               () => _game.rotateView(-math.pi / 8)),
@@ -447,27 +345,13 @@ class _OfficeScreenState extends State<OfficeScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 13))),
         ]),
         const SizedBox(height: 3),
-        Text(_game.placementBlocked ? 'Ese espacio está ocupado' : helper,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-                fontSize: 9,
-                color: _game.placementBlocked
-                    ? const Color(0xFFE9BA9B)
-                    : const Color(0xFFBCD2C6))),
-        if (editing)
-          Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                  _game.saving
-                      ? 'Guardando…'
-                      : _game.saveFailed
-                          ? 'Sin guardar'
-                          : 'Distribución guardada en este dispositivo',
-                  style: TextStyle(
-                      fontSize: 8,
-                      color: _game.saveFailed
-                          ? const Color(0xFFE9BA9B)
-                          : const Color(0xFF91B6A5)))),
+        const Tooltip(
+          message:
+              'En computadora: Mayús + arrastrar para mover y rueda para acercar.',
+          child: Text('Arrastra: girar · 2 dedos: mover y zoom',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 9, color: Color(0xFFBCD2C6))),
+        ),
       ]),
     );
   }

@@ -11,7 +11,7 @@ const oak = Color(0xFFD4B68D),
 const teal = Color(0xFF477C70), navy = Color(0xFF203E4A);
 
 class OfficeModels {
-  static final _danceFrames = <String, (V3, List<Mesh3?>)>{};
+  static final _danceFrames = <String, (V3, double, List<Mesh3?>)>{};
   static String? _djTransform;
   static List<Mesh3?> _djFrames = List.filled(48, null);
 
@@ -102,45 +102,102 @@ class OfficeModels {
     return m.faces;
   }
 
-  static Mesh3 walls(CameraFrame camera) {
+  static Mesh3 walls(Iterable<OfficeDoor> doors) {
     final m = MeshBuilder();
-    for (final room in officeRooms) {
-      final farX = camera.eye.x > room.center.x ? room.x : room.x + room.width;
-      final farZ = camera.eye.z > room.center.z ? room.z : room.z + room.depth;
+    for (final door in doors) {
+      final room = door.room;
       final club = room.id == 'club';
       final paint = club ? const Color(0xFF34324D) : const Color(0xFFA4B5A8);
-      for (var z = 0.0; z < room.depth; z += 2) {
-        final length = math.min(2.0, room.depth - z);
-        m.box(V3(farX, 1.2, room.z + z + length / 2), .13, 2.4, length, paint);
-        m.box(V3(farX, 2.42, room.z + z + length / 2), .16, .045, length,
-            club ? const Color(0xFFB188E4) : const Color(0xFFF3E9CA),
-            glow: true);
-      }
-      for (var x = 0.0; x < room.width; x += 2) {
-        final length = math.min(2.0, room.width - x);
-        m.box(V3(room.x + x + length / 2, .22, farZ), length, .44, .14, paint);
-        if (!club) {
-          m.box(V3(room.x + x + length / 2, 1.45, farZ), length - .07, 1.95,
-              .045, const Color(0x889BC9CF));
-        } else {
-          m.box(V3(room.x + x + length / 2, 1.45, farZ), length, 1.95, .12,
-              paint);
+      void sideX(double x, double start, double end, {required bool glass}) {
+        for (var z = start; z < end - .001; z += 2) {
+          final length = math.min(2.0, end - z);
+          if (glass) {
+            m.box(V3(x, .22, z + length / 2), .14, .44, length, paint);
+            m.box(V3(x, 1.68, z + length / 2), .055, 2.40, length - .05,
+                club ? const Color(0x775F719E) : const Color(0x779BC9CF));
+            m.box(V3(x, 1.65, z), .14, 2.7, .05, metal);
+          } else {
+            m.box(V3(x, 1.5, z + length / 2), .14, 3.0, length, paint);
+          }
+          m.box(V3(x, 2.97, z + length / 2), .17, .06, length,
+              club ? const Color(0xFFB188E4) : const Color(0xFFF3E9CA),
+              glow: true);
         }
-        m.box(V3(room.x + x, 1.42, farZ), .05, 2.0, .12, metal);
-        m.box(
-            V3(room.x + x + length / 2, 2.46, farZ), length, .055, .16, ivory);
+      }
+
+      for (final x in [room.x, room.x + room.width]) {
+        final glass = x > room.x;
+        if ((x - door.center.x).abs() < .01) {
+          sideX(x, room.z, door.center.z - OfficeDoor.width / 2, glass: glass);
+          sideX(x, door.center.z + OfficeDoor.width / 2, room.z + room.depth,
+              glass: glass);
+          m.box(V3(x, (OfficeDoor.height + 3) / 2, door.center.z), .14,
+              3 - OfficeDoor.height, OfficeDoor.width, paint);
+        } else {
+          sideX(x, room.z, room.z + room.depth, glass: glass);
+        }
+      }
+      for (final z in [room.z, room.z + room.depth]) {
+        for (var x = room.x; x < room.x + room.width - .001; x += 2) {
+          final length = math.min(2.0, room.x + room.width - x);
+          final center = x + length / 2;
+          if (club && z == room.z) {
+            m.box(V3(center, 1.5, z), length, 3, .14, paint);
+          } else {
+            m.box(V3(center, .22, z), length, .44, .14, paint);
+            m.box(V3(center, 1.68, z), length - .05, 2.40, .055,
+                club ? const Color(0x775F719E) : const Color(0x779BC9CF));
+            m.box(V3(x, 1.65, z), .05, 2.7, .14, metal);
+          }
+          m.box(V3(center, 2.97, z), length, .06, .17, ivory);
+        }
       }
       for (var i = 0; i < 10; i++) {
-        m.box(
-            V3(farX + (camera.eye.x > room.center.x ? .09 : -.09), 1.2,
-                room.z + .35 + i * .24),
-            .09,
-            2.35,
-            .075,
+        m.box(V3(room.x + .09, 1.46, room.z + .35 + i * .24), .08, 2.85, .075,
             oak);
       }
+      // Marcos y dintel permanentes; el hueco se comparte con navegación.
+      for (final sign in [-1.0, 1.0]) {
+        m.box(
+            door.center +
+                V3(0, OfficeDoor.height / 2,
+                    sign * (OfficeDoor.width / 2 + .07)),
+            .22,
+            OfficeDoor.height,
+            .14,
+            metal);
+      }
+      m.box(door.center + const V3(0, OfficeDoor.height + .07, 0), .22, .14,
+          OfficeDoor.width + .28, metal);
+      m.layer = -1;
+      m.box(door.center + const V3(0, .07, 0), 1.0, .025,
+          OfficeDoor.width + .18, const Color(0xFFABC8B5));
+      m.layer = 0;
     }
     return m.faces;
+  }
+
+  static Mesh3 doorLeaf(OfficeDoor door) {
+    final local = MeshBuilder();
+    const width = OfficeDoor.width - .12;
+    const height = OfficeDoor.height - .10;
+    local.box(const V3(0, height / 2 + .04, -OfficeDoor.width / 2), .055,
+        height, width, const Color(0x888FC4CB));
+    for (final z in [-.07, -OfficeDoor.width + .07]) {
+      local.box(V3(0, height / 2 + .04, z), .08, height, .055, metal);
+    }
+    for (final y in [.06, height + .02]) {
+      local.box(V3(0, y, -OfficeDoor.width / 2), .08, .06, width, metal);
+    }
+    for (final x in [-.09, .09]) {
+      local.rod(V3(x, 1.03, -OfficeDoor.width + .25),
+          V3(x, 1.36, -OfficeDoor.width + .25), .025, ivory,
+          sides: 6);
+    }
+    final world = MeshBuilder()
+      ..add(
+          local.faces, door.hinge, door.outwardX * door.openness * math.pi / 2);
+    return world.faces;
   }
 
   static Mesh3 furniture(Furniture item) {
@@ -399,11 +456,12 @@ class OfficeModels {
       var cached = _danceFrames[agent.profile.id];
       if (cached == null ||
           cached.$1.x != agent.position.x ||
-          cached.$1.z != agent.position.z) {
-        cached = (agent.position, List<Mesh3?>.filled(24, null));
+          cached.$1.z != agent.position.z ||
+          cached.$2 != agent.heading) {
+        cached = (agent.position, agent.heading, List<Mesh3?>.filled(24, null));
         _danceFrames[agent.profile.id] = cached;
       }
-      frames = cached.$2;
+      frames = cached.$3;
       if (frames[frame] != null) return frames[frame]!;
     }
     final colors = switch (agent.profile.id) {
@@ -445,9 +503,11 @@ class OfficeModels {
     };
     final pose = agent.poseAt(agent.dancing ? frame / 24 : time);
     final body = _person(colors.$1, colors.$2, colors.$3, pose,
+        walking: agent.walking,
         headphones: agent.profile.id == 'byte',
         glasses: ['atlas', 'echo'].contains(agent.profile.id));
-    final result = MeshBuilder()..add(body, agent.position, -.18 + pose.hip);
+    final result = MeshBuilder()
+      ..add(body, agent.position, agent.heading + pose.hip);
     result.layer = -1;
     result.disc(agent.position + const V3(0, .075, 0), .46, .35,
         const Color(0x3321323B));
@@ -458,6 +518,7 @@ class OfficeModels {
   static Mesh3 _person(Color shirt, Color skin, Color hair, AgentPose pose,
       {bool headphones = false,
       bool glasses = false,
+      bool walking = false,
       bool dj = false,
       double time = 0}) {
     final m = MeshBuilder();
@@ -507,10 +568,11 @@ class OfficeModels {
       final angle = side < 0 ? pose.leftArm : pose.rightArm;
       final shoulder = V3(side * .32, 1.56, 0) + lift;
       var elbow = shoulder +
-          V3(side * .22, -math.cos(angle) * .4, math.sin(angle) * .16);
+          V3(side * (walking ? 0 : .22), -math.cos(angle) * .4,
+              math.sin(angle) * (walking ? .12 : .16));
       var hand = elbow +
-          V3(side * .07, -math.cos(angle + .35) * .37,
-              .10 + math.sin(angle) * .15);
+          V3(side * (walking ? 0 : .07), -math.cos(angle + .35) * .37,
+              (walking ? .06 : .10) + math.sin(angle) * (walking ? .12 : .15));
       if (dj) {
         elbow = V3(side * .50, 1.38, .35);
         hand = side < 0

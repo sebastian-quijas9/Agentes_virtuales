@@ -700,12 +700,14 @@ file:///Users/sebastian_garcia/Documents/Agentes_virtuales/.dart_tool/flutter_bu
 file:///Users/sebastian_garcia/Documents/Agentes_virtuales/.dart_tool/flutter_build/2c5d9dc0e18c356acae2c94a9e2e28b5/web_plugin_registrant.dart
 file:///Users/sebastian_garcia/Documents/Agentes_virtuales/lib/features/agents/data/mock_agent_repository.dart
 file:///Users/sebastian_garcia/Documents/Agentes_virtuales/lib/features/agents/domain/agent_profile.dart
+file:///Users/sebastian_garcia/Documents/Agentes_virtuales/lib/features/agents/presentation/agent_colors.dart
 file:///Users/sebastian_garcia/Documents/Agentes_virtuales/lib/features/agents/presentation/agent_detail_sheet.dart
 file:///Users/sebastian_garcia/Documents/Agentes_virtuales/lib/features/office/data/office_layout_store.dart
 file:///Users/sebastian_garcia/Documents/Agentes_virtuales/lib/features/office/game/nexus_office_game.dart
 file:///Users/sebastian_garcia/Documents/Agentes_virtuales/lib/features/office/game/three_d/geometry.dart
 file:///Users/sebastian_garcia/Documents/Agentes_virtuales/lib/features/office/game/three_d/mesh.dart
 file:///Users/sebastian_garcia/Documents/Agentes_virtuales/lib/features/office/game/three_d/office_models.dart
+file:///Users/sebastian_garcia/Documents/Agentes_virtuales/lib/features/office/game/three_d/office_navigation.dart
 file:///Users/sebastian_garcia/Documents/Agentes_virtuales/lib/features/office/game/three_d/office_renderer.dart
 file:///Users/sebastian_garcia/Documents/Agentes_virtuales/lib/features/office/game/three_d/office_scene.dart
 file:///Users/sebastian_garcia/Documents/Agentes_virtuales/lib/features/office/presentation/office_screen.dart

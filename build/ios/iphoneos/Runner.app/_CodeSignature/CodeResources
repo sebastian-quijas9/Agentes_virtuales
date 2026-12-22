@@ -46,7 +46,7 @@
 		</data>
 		<key>Frameworks/App.framework/App</key>
 		<data>
-		j5O/IzPRz07rkQYUIf3XYlULHZk=
+		JGF33eBiyOVoyXlrxfsA6x4JVPc=
 		</data>
 		<key>Frameworks/App.framework/Info.plist</key>
 		<data>
@@ -54,7 +54,7 @@
 		</data>
 		<key>Frameworks/App.framework/_CodeSignature/CodeResources</key>
 		<data>
-		OKgKbNskl4xQi1fKamS1v1NNba0=
+		GpvjUDYZ0Ij2+cEadlth0mfwkgw=
 		</data>
 		<key>Frameworks/App.framework/flutter_assets/AssetManifest.bin</key>
 		<data>
@@ -66,7 +66,7 @@
 		</data>
 		<key>Frameworks/App.framework/flutter_assets/NOTICES.Z</key>
 		<data>
-		r1273IkU3UcLDhAObFsRAWPj01g=
+		hMireB488OV7rUQ9BfZd56U8loY=
 		</data>
 		<key>Frameworks/App.framework/flutter_assets/NativeAssetsManifest.json</key>
 		<data>
@@ -154,7 +154,7 @@
 		</data>
 		<key>Frameworks/App.framework/flutter_assets/kernel_blob.bin</key>
 		<data>
-		JJz6j57FQTuC8/f3dmFQB//GsE0=
+		/NwaMSOlJWtTmVXOi8KrKI9zLmU=
 		</data>
 		<key>Frameworks/App.framework/flutter_assets/shaders/ink_sparkle.frag</key>
 		<data>
@@ -170,7 +170,7 @@
 		</data>
 		<key>Frameworks/Flutter.framework/Flutter</key>
 		<data>
-		l5C16GHG+JqU7EDNyJ8U7BaT73M=
+		IYYcGeK1H93f2cP4jB497QT8PFs=
 		</data>
 		<key>Frameworks/Flutter.framework/Headers/Flutter.h</key>
 		<data>
@@ -268,9 +268,29 @@
 		<data>
 		j5wlnTozB4ari71J5+eav6HVUu0=
 		</data>
+		<key>Frameworks/shared_preferences_foundation.framework/Info.plist</key>
+		<data>
+		2/Z0TKAIBB9yx8/u8NtvKOARhGQ=
+		</data>
+		<key>Frameworks/shared_preferences_foundation.framework/_CodeSignature/CodeResources</key>
+		<data>
+		cNzivhSRSWwy6z7kZxqwOXp+o/o=
+		</data>
+		<key>Frameworks/shared_preferences_foundation.framework/shared_preferences_foundation</key>
+		<data>
+		2omAlYIPUWpFzng9OV0EMfteQzY=
+		</data>
+		<key>Frameworks/shared_preferences_foundation.framework/shared_preferences_foundation_privacy.bundle/Info.plist</key>
+		<data>
+		rFm48MQq65WGB2VDvydc5puH0tg=
+		</data>
+		<key>Frameworks/shared_preferences_foundation.framework/shared_preferences_foundation_privacy.bundle/PrivacyInfo.xcprivacy</key>
+		<data>
+		6uLTlq7fgHHWA8emYDf4ImHC+AY=
+		</data>
 		<key>Info.plist</key>
 		<data>
-		XVU3IEPMTrGXrxPIuPMZQZgwhVQ=
+		WJ0ddoIlQK8/2hvULDumpWmxbr8=
 		</data>
 		<key>PkgInfo</key>
 		<data>
@@ -278,11 +298,11 @@
 		</data>
 		<key>Runner.debug.dylib</key>
 		<data>
-		xOnlGBun6z+5DWdX8DPzxEQtwEM=
+		h7x1PddkROmv8+Nsqw3dVGpePZw=
 		</data>
 		<key>__preview.dylib</key>
 		<data>
-		Y7xt1i0cZqbFOphxjlxhT8UyGjQ=
+		5ITTdDUtIjnrKUrdMTR4yBKPsG4=
 		</data>
 		<key>embedded.mobileprovision</key>
 		<data>
@@ -365,7 +385,7 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			g7GAl/nuWD+JUP3naS59GsuibcooXpvbGXw6htDKFmU=
+			+0BQblWpAb1QjvmK4kxX/9+C+O/RE1gVPtF9myQlmoY=
 			</data>
 		</dict>
 		<key>Frameworks/App.framework/Info.plist</key>
@@ -379,7 +399,7 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			KcY/IGPQA/KDcPHb5uVg7ufFCmjH4aLY5YH4HVUzML0=
+			YR3vASSyItlJyu93rMaEMAvgmhsO01qcH88CRVfHbnQ=
 			</data>
 		</dict>
 		<key>Frameworks/App.framework/flutter_assets/AssetManifest.bin</key>
@@ -400,7 +420,7 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			4TuZSDifes52vZSqMJkYsWjChfcAhPvX6RnL1QAdRTg=
+			YkXJ+z7f+kDJ4hZ5nDwwL/Mlw1XbzCm1v5HMJgY/IO4=
 			</data>
 		</dict>
 		<key>Frameworks/App.framework/flutter_assets/NativeAssetsManifest.json</key>
@@ -554,7 +574,7 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			51sruymx8w27SurLjO7AzOkJqrEe8omZz2RZK4kGzZw=
+			FKCt7NF0YIGE3aTEp+VvMjuw7YMt0eIy4IcU+V0fc/o=
 			</data>
 		</dict>
 		<key>Frameworks/App.framework/flutter_assets/shaders/ink_sparkle.frag</key>
@@ -582,7 +602,7 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			H9QiRUo844CZyxMOgmTs3bVosCLvYE7hc0gj72pCKKY=
+			Tc18DPtocMNetF6/ua/xNIMoTiTwyVPHYl2VxyRAWj8=
 			</data>
 		</dict>
 		<key>Frameworks/Flutter.framework/Headers/Flutter.h</key>
@@ -753,18 +773,53 @@
 			mYNngJqCHVlZKAicGXs/eVnwQg+B951NDa7lM3hJLtU=
 			</data>
 		</dict>
+		<key>Frameworks/shared_preferences_foundation.framework/Info.plist</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			qQZA4zbze4yTV5S894vP7ttcWNd7AO5CnF7JaSQDkW4=
+			</data>
+		</dict>
+		<key>Frameworks/shared_preferences_foundation.framework/_CodeSignature/CodeResources</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			jqjz4sZCsER5jgCiWS9T8CKUrbt5A0glR9TDBfjJy/8=
+			</data>
+		</dict>
+		<key>Frameworks/shared_preferences_foundation.framework/shared_preferences_foundation</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			8dXsGNC8gB4vOEsjtwzIAUwqW5tpGDEHxXvXOx6RE1U=
+			</data>
+		</dict>
+		<key>Frameworks/shared_preferences_foundation.framework/shared_preferences_foundation_privacy.bundle/Info.plist</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			nYEjTi646zDxq71+PtttcwnS1pWiUxd45RRIbsSzjBc=
+			</data>
+		</dict>
+		<key>Frameworks/shared_preferences_foundation.framework/shared_preferences_foundation_privacy.bundle/PrivacyInfo.xcprivacy</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			BWQouTi9VwGKYAGdFcPB7i+nJ/I2h1mLu9k0hIsYCxo=
+			</data>
+		</dict>
 		<key>Runner.debug.dylib</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			Nk3whmvyz9dS/Q5JwWz0RgRZh8xEeB9cEgXsiuwSHEc=
+			dPw0QEgvEaQtq9sujsmuJpmDHhePmaVlvUpJB/T6fPg=
 			</data>
 		</dict>
 		<key>__preview.dylib</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			HnTUDUBmjw4KkV6Da1IA62DZyuvJXjFnpzzqTItLq7w=
+			fxKOHnN0nrlTzrTtJ66akFCE+UaaNNUj/mhRhXzLzXY=
 			</data>
 		</dict>
 		<key>embedded.mobileprovision</key>

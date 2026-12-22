@@ -4,6 +4,7 @@ import 'dart:ui';
 
 import 'package:flutter/painting.dart';
 
+import '../../../agents/presentation/agent_colors.dart';
 import 'geometry.dart';
 import 'mesh.dart';
 import 'office_models.dart';
@@ -27,6 +28,7 @@ class OfficeRenderer {
   final _textCache = <String, TextPainter>{};
   final _paint = Paint()..color = const Color(0xFFFFFFFF);
   Mesh3 _furniture = [];
+  Mesh3? _walls;
   int _furnitureRevision = -1;
   int? _projectionKey;
   List<_FaceOnScreen> _staticFaces = [];
@@ -36,7 +38,7 @@ class OfficeRenderer {
   int lastFrameTriangles = 0;
   int _staticTriangles = 0;
   final _poseProjections = <String, List<_FaceOnScreen>>{};
-  final _idleMeshes = <String, (V3, Mesh3)>{};
+  final _idleMeshes = <String, (V3, double, Mesh3)>{};
   static final _sun = const V3(-.45, 1, .65).normalized;
 
   static int _compare(_FaceOnScreen a, _FaceOnScreen b) => a.layer == b.layer
@@ -91,11 +93,12 @@ class OfficeRenderer {
     if (cached != null &&
         cached.$1.x == p.x &&
         cached.$1.y == p.y &&
-        cached.$1.z == p.z) {
-      return cached.$2;
+        cached.$1.z == p.z &&
+        cached.$2 == agent.heading) {
+      return cached.$3;
     }
     final mesh = OfficeModels.agent(agent, 0);
-    _idleMeshes[agent.profile.id] = (p, mesh);
+    _idleMeshes[agent.profile.id] = (p, agent.heading, mesh);
     return mesh;
   }
 
@@ -120,17 +123,21 @@ class OfficeRenderer {
   void render(Canvas canvas, Size size, OrbitCamera camera, OfficeScene scene,
       double time,
       {Furniture? selected,
-      bool wallsVisible = true,
       double pixelRatio = 1,
-      String? movingAgentId}) {
+      Set<String> movingAgentIds = const {}}) {
     final frame = camera.frame(size);
     final idle = scene.agents
-        .where((agent) => !agent.dancing && agent.profile.id != movingAgentId)
+        .where((agent) =>
+            !agent.dancing && !movingAgentIds.contains(agent.profile.id))
         .toList();
     final actorsKey = Object.hashAll(scene.agents
-        .where((a) => a.profile.id != movingAgentId)
+        .where((a) => !movingAgentIds.contains(a.profile.id))
         .map((agent) => Object.hash(agent.profile.id, agent.position.x,
-            agent.position.y, agent.position.z)));
+            agent.position.y, agent.position.z, agent.heading)));
+    var openDoors = 0;
+    for (var i = 0; i < scene.doors.length; i++) {
+      if (scene.doors[i].openness > 0) openDoors |= 1 << i;
+    }
     final key = Object.hash(
         camera.yaw,
         camera.pitch,
@@ -141,7 +148,7 @@ class OfficeRenderer {
         size.width,
         size.height,
         scene.revision,
-        wallsVisible,
+        openDoors,
         actorsKey,
         pixelRatio);
     if (_furnitureRevision != scene.revision) {
@@ -155,7 +162,9 @@ class OfficeRenderer {
       _staticFaces = _project([
         ..._floor,
         ..._furniture,
-        if (wallsVisible) ...OfficeModels.walls(frame),
+        ...(_walls ??= OfficeModels.walls(scene.doors)),
+        for (final door in scene.doors)
+          if (door.openness == 0) ...OfficeModels.doorLeaf(door),
         for (final agent in idle) ..._idleMesh(agent)
       ], frame);
       final recorder = PictureRecorder();
@@ -183,6 +192,8 @@ class OfficeRenderer {
                     booth.position + const V3(3, 3.5, 1)));
     final dynamic = <_FaceOnScreen>[
       if (clubVisible) ..._project(OfficeModels.club(scene, time), frame),
+      for (final door in scene.doors)
+        if (door.openness > 0) ..._project(OfficeModels.doorLeaf(door), frame),
     ];
     if (clubVisible && booth != null) {
       final phase = scene.clubActive ? (time * 24).floor() % 48 : 0;
@@ -193,7 +204,7 @@ class OfficeRenderer {
               frame)));
     }
     for (final agent in scene.agents) {
-      if ((!agent.dancing && agent.profile.id != movingAgentId) ||
+      if ((!agent.dancing && !movingAgentIds.contains(agent.profile.id)) ||
           !_boxVisible(frame, agent.position + const V3(-.7, 0, -.7),
               agent.position + const V3(.7, 3, .7))) {
         continue;
@@ -208,25 +219,18 @@ class OfficeRenderer {
       }
     }
     dynamic.sort(_compare);
-    var bounds = Rect.zero, maxDepth = 0.0;
+    var bounds = Rect.zero;
     for (final face in dynamic) {
       bounds = bounds == Rect.zero
           ? face.bounds
           : bounds.expandToInclude(face.bounds);
-      maxDepth = math.max(maxDepth, face.depth);
     }
-    // Recuperar únicamente las caras opacas que pueden tapar una animación.
-    // La imagen base conserva la oficina completa y los cristales; no se
-    // vuelve a rasterizar el campus entero en cada pulso de la discoteca.
-    final occluders = dynamic.isEmpty
+    final region = bounds.inflate(2).intersect(Offset.zero & size);
+    // Redibujar el área animada desde el fondo permite componer el cristal
+    // una sola vez y mantener visibles las paredes delante del personaje.
+    final occluders = dynamic.isEmpty || region.isEmpty
         ? <_FaceOnScreen>[]
-        : _staticFaces
-            .where((face) =>
-                face.layer == 0 &&
-                face.color.a > .99 &&
-                face.depth <= maxDepth + .5 &&
-                face.bounds.overlaps(bounds))
-            .toList();
+        : _staticFaces.where((face) => face.bounds.overlaps(region)).toList();
     final ordered = <_FaceOnScreen>[];
     var a = 0, b = 0;
     while (a < occluders.length && b < dynamic.length) {
@@ -236,7 +240,14 @@ class OfficeRenderer {
     }
     ordered.addAll(occluders.skip(a));
     ordered.addAll(dynamic.skip(b));
-    lastFrameTriangles = _drawFaces(canvas, ordered);
+    lastFrameTriangles = 0;
+    if (dynamic.isNotEmpty && !region.isEmpty) {
+      canvas.save();
+      canvas.clipRect(region);
+      canvas.drawRect(region, Paint()..color = const Color(0xFF152732));
+      lastFrameTriangles = _drawFaces(canvas, ordered);
+      canvas.restore();
+    }
     lastTriangleCount = _staticTriangles +
         dynamic.fold(0, (sum, face) => sum + face.points.length - 2);
     if (selected != null) _selection(canvas, frame, selected);
@@ -332,14 +343,21 @@ class OfficeRenderer {
     }
     agentLabels.clear();
     for (final agent in scene.agents) {
-      final p = camera.project(agent.position + const V3(0, 2.95, 0));
+      final detailed = distance < 85;
+      final p =
+          camera.project(agent.position + V3(0, detailed ? 3.3 : 2.95, 0));
       if (p == null || !screen.inflate(50).contains(p.point)) continue;
-      final name = _text(agent.profile.name, 11, const Color(0xFFF1F6E8),
+      final name = _text(
+          agent.profile.name, detailed ? 11 : 9, AgentColors.name,
           weight: FontWeight.w700);
-      final status = _text(agent.dancing ? 'BAILANDO' : agent.profile.workState,
-          7, const Color(0xFFBBDDD1));
-      final width = math.max(name.width + 30, status.width + 20);
-      final rect = Rect.fromCenter(center: p.point, width: width, height: 34);
+      final role =
+          detailed ? _text(agent.profile.role, 8, AgentColors.role) : null;
+      final status =
+          detailed ? _text(agent.activity, 7, AgentColors.activity) : null;
+      final width = math.max(name.width + 30,
+          math.max((role?.width ?? 0) + 18, (status?.width ?? 0) + 18));
+      final rect = Rect.fromCenter(
+          center: p.point, width: width, height: detailed ? 48 : 22);
       agentLabels[agent.profile.id] = rect.inflate(6);
       canvas.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(7)),
           Paint()..color = const Color(0xF02C4A51));
@@ -351,7 +369,8 @@ class OfficeRenderer {
                 ? const Color(0xFFC8A5F4)
                 : const Color(0xFF9BD4B9));
       name.paint(canvas, Offset(rect.left + 17, rect.top + 4));
-      status.paint(canvas, Offset(rect.left + 9, rect.top + 21));
+      role?.paint(canvas, Offset(rect.left + 9, rect.top + 20));
+      status?.paint(canvas, Offset(rect.left + 9, rect.top + 34));
     }
     final booth = scene.dj;
     if (booth != null && distance < 60) {

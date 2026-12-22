@@ -4,14 +4,14 @@ import 'dart:ui';
 
 import 'package:flame/game.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart' show EdgeInsets;
 
 import '../../agents/domain/agent_profile.dart';
 import '../data/office_layout_store.dart';
 import 'three_d/geometry.dart';
 import 'three_d/office_renderer.dart';
+import 'three_d/office_navigation.dart';
 import 'three_d/office_scene.dart';
-
-enum OfficeInteraction { orbit, pan, furnish }
 
 /// Flame aporta el ciclo de vida; la escena se proyecta desde geometría 3D.
 class NexusOfficeGame extends FlameGame {
@@ -21,19 +21,19 @@ class NexusOfficeGame extends FlameGame {
         _store = layoutStore ?? PreferencesOfficeLayoutStore();
 
   final OfficeScene scene;
+  late final OfficeNavigation navigation = OfficeNavigation(scene);
   final OrbitCamera camera3d = OrbitCamera();
   final OfficeRenderer renderer = OfficeRenderer();
   final ValueNotifier<int> changes = ValueNotifier(0);
   final OfficeLayoutStore _store;
   final List<String> _undo = [];
-  OfficeInteraction interaction = OfficeInteraction.orbit;
   Furniture? selected;
-  bool wallsVisible = true,
-      saving = false,
-      saveFailed = false,
-      placementBlocked = false;
+  bool saving = false, saveFailed = false, placementBlocked = false;
   String? notice;
   Size _viewport = Size.zero;
+  EdgeInsets _viewPadding = EdgeInsets.zero;
+  V3? _overviewTarget;
+  double _overviewDistance = 37;
   double _pixelRatio = 1;
   double elapsed = 0;
   bool _cameraReady = false, _released = false;
@@ -41,8 +41,7 @@ class NexusOfficeGame extends FlameGame {
   V3? _dragGround, _dragPosition;
   Future<void> _writes = Future.value();
   int _saveVersion = 0;
-  V3? _walkFrom, _walkTo;
-  double _walkElapsed = 0;
+  String? _followAgentId;
   bool _atlasAtDesk = true;
 
   bool get canUndo => _undo.isNotEmpty;
@@ -74,85 +73,127 @@ class NexusOfficeGame extends FlameGame {
     if (_viewport.isEmpty) return;
     renderer.render(canvas, _viewport, camera3d, scene, elapsed,
         selected: selected,
-        wallsVisible: wallsVisible,
         pixelRatio: _pixelRatio,
-        movingAgentId: _walkFrom != null ? 'atlas' : null);
+        movingAgentIds: scene.agents
+            .where((a) => a.walking)
+            .map((a) => a.profile.id)
+            .toSet());
   }
 
   @override
   void update(double dt) {
     super.update(dt);
     elapsed += dt;
-    if (_walkFrom != null && _walkTo != null) {
-      _walkElapsed += dt;
-      final progress = (_walkElapsed / 1.8).clamp(0.0, 1.0);
-      final atlas =
-          scene.agents.where((a) => a.profile.id == 'atlas').firstOrNull;
-      if (atlas != null) {
-        atlas.position = _walkFrom! * (1 - progress) + _walkTo! * progress;
+    final step = dt.clamp(0.0, .1);
+    for (final door in scene.doors) {
+      door.update(step, scene.agents);
+    }
+    var changed = false;
+    for (final agent in scene.agents) {
+      if (!agent.walking) continue;
+      final previousRoom = navigation.roomAt(agent.position)?.id;
+      final arrived = agent.advance(step,
+          mayAdvance: (from, to) => scene.doors.every(
+              (door) => door.openness >= .9 || !door.guardsSegment(from, to)));
+      if (arrived) {
+        changed = true;
+        if (_followAgentId == agent.profile.id) {
+          final destination = officeRooms
+              .where((r) => r.id == agent.destinationRoomId)
+              .firstOrNull;
+          _followAgentId = null;
+          if (destination != null) focusRoom(destination);
+        }
+        agent.destinationName = null;
+        agent.destinationRoomId = null;
+      } else if (previousRoom != navigation.roomAt(agent.position)?.id) {
+        changed = true;
       }
-      if (progress >= 1) {
-        _walkFrom = null;
-        _walkTo = null;
+      if (_followAgentId == agent.profile.id) {
+        camera3d.target = agent.position + const V3(0, .65, 0);
       }
     }
+    if (changed) _notify();
   }
 
-  void updateViewport(Size viewport, {double pixelRatio = 1}) {
+  void updateViewport(Size viewport,
+      {double pixelRatio = 1, EdgeInsets viewPadding = EdgeInsets.zero}) {
     if (viewport.isEmpty) return;
+    final wasOverview = _overviewTarget != null &&
+        (camera3d.target - _overviewTarget!).length < 1e-8 &&
+        camera3d.yaw == 0 &&
+        camera3d.pitch == .65 &&
+        (camera3d.distance - _overviewDistance).abs() < 1e-8;
+    final resized = viewport != _viewport || viewPadding != _viewPadding;
     _pixelRatio = pixelRatio.clamp(1, 3);
     _viewport = viewport;
-    if (!_cameraReady) {
+    _viewPadding = viewPadding;
+    if (!_cameraReady || (resized && wasOverview)) {
       _cameraReady = true;
       resetCamera();
     }
   }
 
   void resetCamera() {
-    camera3d.target = const V3(25, .35, 22);
-    camera3d.yaw = .78;
-    camera3d.pitch = .76;
-    camera3d.distance = _viewport.aspectRatio < .8 ? 32 : 37;
+    _followAgentId = null;
+    if (_viewport.isEmpty) return;
+    camera3d.yaw = 0;
+    camera3d.pitch = .65;
+    final available = Rect.fromLTRB(
+        _viewPadding.left + 16,
+        _viewPadding.top + math.min(76, _viewport.height * .18),
+        _viewport.width - _viewPadding.right - 16,
+        _viewport.height -
+            _viewPadding.bottom -
+            math.min(96, _viewport.height * .22));
+    // Incluye la base y la iluminación elevada del club; deja libres los
+    // controles superiores e inferiores para que no tapen la oficina.
+    camera3d.fitBounds(const V3(0, -.45, 0), const V3(62, 5.5, 44), _viewport,
+        available: available);
+    _overviewTarget = camera3d.target;
+    _overviewDistance = camera3d.distance;
     _notify();
   }
 
-  void orbitBy(Offset delta) => camera3d.orbit(delta);
+  void orbitBy(Offset delta) {
+    _followAgentId = null;
+    camera3d.orbit(delta);
+  }
+
   void rotateView(double radians) {
+    _followAgentId = null;
     camera3d.yaw = (camera3d.yaw + radians) % (2 * math.pi);
     _notify();
   }
 
-  void panBetween(Offset from, Offset to) => camera3d.pan(from, to, _viewport);
-  void setDistance(double distance) => camera3d.distance =
-      distance.clamp(OrbitCamera.minDistance, OrbitCamera.maxDistance);
-  void zoomBy(double multiplier) => setDistance(camera3d.distance / multiplier);
-  void toggleWalls() {
-    wallsVisible = !wallsVisible;
-    _notify();
+  void panBetween(Offset from, Offset to) {
+    _followAgentId = null;
+    camera3d.pan(from, to, _viewport);
   }
 
+  void setDistance(double distance) {
+    _followAgentId = null;
+    camera3d.distance = distance.clamp(OrbitCamera.minDistance,
+        math.max(OrbitCamera.maxDistance, _overviewDistance * 2));
+  }
+
+  void zoomBy(double multiplier) => setDistance(camera3d.distance / multiplier);
   Offset? project(V3 point) => camera3d.frame(_viewport).project(point)?.point;
 
   void focusOnTile(double x, double z, {double? zoom}) {
+    _followAgentId = null;
     camera3d.target = V3(x, .35, z);
     if (zoom != null) setDistance(29 / zoom);
     _notify();
   }
 
   void focusRoom(OfficeRoom room) {
+    _followAgentId = null;
     camera3d.target = room.center + const V3(0, .5, 0);
     camera3d.pitch = room.id == 'club' ? .72 : .82;
     camera3d.distance =
         _viewport.aspectRatio < .8 ? (room.id == 'club' ? 31 : 28) : 24;
     if (room.id == 'club') camera3d.yaw = .15;
-    _notify();
-  }
-
-  void setInteraction(OfficeInteraction mode) {
-    endFurnitureDrag();
-    interaction = mode;
-    if (mode != OfficeInteraction.furnish) selected = null;
-    notice = null;
     _notify();
   }
 
@@ -326,12 +367,9 @@ class NexusOfficeGame extends FlameGame {
   bool isDancing(String id) =>
       scene.agents.any((a) => a.profile.id == id && a.dancing);
 
-  void sendToClub(String id) {
+  bool sendToClub(String id) {
     final agent = scene.agents.firstWhere((a) => a.profile.id == id);
-    if (id == 'atlas') {
-      _walkFrom = null;
-      _walkTo = null;
-    }
+    if (agent.walking || agent.dancing) return false;
     const spots = [
       V3(52.5, 0, 34),
       V3(54.5, 0, 35),
@@ -341,34 +379,56 @@ class NexusOfficeGame extends FlameGame {
       V3(54.5, 0, 37.5),
       V3(54.5, 0, 32)
     ];
-    agent.position = spots.firstWhere(
+    final target = spots.firstWhere(
         (spot) => scene.agents.every((other) =>
-            identical(agent, other) || (other.position - spot).length > 1),
+            identical(agent, other) ||
+            ((other.position - spot).length > 1 &&
+                (other.destination == null ||
+                    (other.destination! - spot).length > 1))),
         orElse: () => spots.last);
-    focusRoom(clubRoom);
-    _notify();
+    return _walkTo(agent, target, clubRoom);
   }
 
-  void returnFromClub(String id) {
+  bool returnFromClub(String id) {
     final agent = scene.agents.firstWhere((a) => a.profile.id == id);
-    agent.position = id == 'luna'
+    if (agent.walking) return false;
+    final target = id == 'luna'
         ? const V3(53, 0, 12)
         : V3(agent.profile.tileX, 0, agent.profile.tileY);
-    camera3d.target = agent.position + const V3(0, .5, 0);
-    camera3d.distance = 27;
+    final room = navigation.roomAt(target);
+    return room != null && _walkTo(agent, target, room);
+  }
+
+  bool _walkTo(OfficeAgent agent, V3 target, OfficeRoom destination) {
+    final route = navigation.route(agent.position, target);
+    if (route == null) {
+      notice =
+          'No hay paso libre hacia ${destination.name}. Revisa la puerta y el mobiliario.';
+      _notify();
+      return false;
+    }
+    agent.follow(route, destination);
+    notice = null;
+    if (agent.walking) {
+      focusRoom(navigation.roomAt(agent.position) ?? destination);
+      camera3d.target = agent.position + const V3(0, .65, 0);
+      _followAgentId = agent.profile.id;
+    } else {
+      focusRoom(destination);
+    }
     _notify();
+    return true;
   }
 
   void toggleAtlasWalk() {
-    if (_walkFrom != null) return;
     final atlas =
         scene.agents.where((a) => a.profile.id == 'atlas').firstOrNull;
-    if (atlas == null) return;
-    _walkFrom = atlas.position;
-    _walkTo = _atlasAtDesk ? const V3(39, 0, 10) : const V3(37, 0, 9);
-    _atlasAtDesk = !_atlasAtDesk;
-    _walkElapsed = 0;
-    focusRoom(officeRooms.firstWhere((r) => r.id == 'research'));
+    if (atlas == null || atlas.walking) return;
+    final target = _atlasAtDesk ? const V3(39, 0, 10) : const V3(37, 0, 9);
+    if (_walkTo(
+        atlas, target, officeRooms.firstWhere((r) => r.id == 'research'))) {
+      _atlasAtDesk = !_atlasAtDesk;
+    }
   }
 
   void release() {

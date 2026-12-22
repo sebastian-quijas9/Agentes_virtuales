@@ -1,17 +1,22 @@
 import 'package:flutter/material.dart';
 
 import '../domain/agent_profile.dart';
+import 'agent_colors.dart';
 
 class AgentDetailSheet extends StatelessWidget {
   const AgentDetailSheet(
       {super.key,
       required this.agent,
       this.isDancing = false,
+      this.isWalking = false,
+      this.destinationName,
       this.location,
       this.onToggleClub});
 
   final AgentProfile agent;
   final bool isDancing;
+  final bool isWalking;
+  final String? destinationName;
   final String? location;
   final VoidCallback? onToggleClub;
 
@@ -58,9 +63,16 @@ class AgentDetailSheet extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(agent.name,
-                            style: Theme.of(context).textTheme.titleLarge),
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleLarge
+                                ?.copyWith(
+                                    color: AgentColors.name,
+                                    fontWeight: FontWeight.w700)),
                         Text(agent.role,
-                            style: const TextStyle(color: Colors.white70)),
+                            style: const TextStyle(
+                                color: AgentColors.role,
+                                fontWeight: FontWeight.w500)),
                       ],
                     ),
                   ),
@@ -73,24 +85,36 @@ class AgentDetailSheet extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               Wrap(spacing: 8, runSpacing: 8, children: [
-                Chip(label: Text(isDancing ? 'DESCANSO' : agent.workState)),
                 Chip(
-                    label: Text(isDancing
-                        ? 'BAILANDO'
-                        : agent.socialState == 'BAILANDO'
-                            ? 'DESCANSANDO'
-                            : agent.socialState)),
+                    label: Text(isWalking
+                        ? 'CAMINANDO'
+                        : isDancing
+                            ? 'DESCANSO'
+                            : agent.workState)),
+                Chip(
+                    label: Text(isWalking
+                        ? 'EN CAMINO'
+                        : isDancing
+                            ? 'BAILANDO'
+                            : agent.socialState == 'BAILANDO'
+                                ? 'DESCANSANDO'
+                                : agent.socialState)),
               ]),
               if (onToggleClub != null)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   child: FilledButton.icon(
-                    onPressed: onToggleClub,
-                    icon: Icon(isDancing
-                        ? Icons.meeting_room_outlined
-                        : Icons.nightlife_rounded),
-                    label:
-                        Text(isDancing ? 'Salir del club' : 'Enviar al club'),
+                    onPressed: isWalking ? null : onToggleClub,
+                    icon: Icon(isWalking
+                        ? Icons.directions_walk
+                        : isDancing
+                            ? Icons.meeting_room_outlined
+                            : Icons.nightlife_rounded),
+                    label: Text(isWalking
+                        ? 'En camino a ${destinationName ?? 'su destino'}'
+                        : isDancing
+                            ? 'Salir del club'
+                            : 'Enviar al club'),
                   ),
                 ),
               const SizedBox(height: 10),

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:collection';
 import 'dart:math' as math;
 import 'dart:ui';
 
@@ -34,6 +35,42 @@ const officeRooms = [
 ];
 
 OfficeRoom get clubRoom => officeRooms.last;
+
+/// La abertura y el recorrido usan el mismo portal, independiente de la cámara.
+class OfficeDoor {
+  OfficeDoor(this.room);
+  final OfficeRoom room;
+  static const width = 1.8;
+  static const height = 2.65;
+  double openness = 0;
+  bool get onWest => room.id == 'club' || room.id == 'lounge';
+  double get outwardX => onWest ? -1 : 1;
+  V3 get center =>
+      V3(onWest ? room.x : room.x + room.width, 0, room.z + room.depth / 2);
+  V3 get hinge => center + const V3(0, 0, width / 2);
+  V3 get inside => center - V3(outwardX, 0, 0);
+  V3 get outside => center + V3(outwardX, 0, 0);
+
+  bool guardsSegment(V3 from, V3 to) {
+    final delta = to - from;
+    final t = delta.x.abs() < 1e-9
+        ? 0.0
+        : ((center.x - from.x) / delta.x).clamp(0.0, 1.0);
+    final nearest = from + delta * t;
+    return (nearest.x - center.x).abs() < .43 &&
+        (nearest.z - center.z).abs() < width / 2 + .32;
+  }
+
+  void update(double dt, Iterable<OfficeAgent> agents) {
+    final nearby = agents.any((a) {
+      final distance = (a.position - center).length;
+      return (a.walking && distance < 2.5) || distance < .8;
+    });
+    openness = (openness + (nearby ? 1 : -1) * dt * 3).clamp(0.0, 1.0);
+    if (openness < 1e-6) openness = 0;
+    if (openness > 1 - 1e-6) openness = 1;
+  }
+}
 
 enum FurnitureKind {
   desk,
@@ -216,9 +253,59 @@ class OfficeAgent {
   final AgentProfile profile;
   final double phase;
   V3 position;
-  bool get dancing => clubRoom.contains(position.x, position.z, inset: .5);
-  AgentPose poseAt(double time) =>
-      AgentPose.sample(time, phase, dancing: dancing);
+  double heading = -.18;
+  final ListQueue<V3> _route = ListQueue();
+  String? destinationRoomId;
+  String? destinationName;
+  bool get walking => _route.isNotEmpty;
+  V3? get destination => _route.isEmpty ? null : _route.last;
+  List<V3> get remainingRoute => List.unmodifiable(_route);
+  bool get inClub => clubRoom.contains(position.x, position.z, inset: .1);
+  bool get dancing => !walking && inClub;
+  String get activity => walking
+      ? 'CAMINANDO · ${destinationName ?? ''}'
+      : dancing
+          ? 'BAILANDO'
+          : profile.workState;
+
+  void follow(List<V3> route, OfficeRoom destinationRoom) {
+    _route
+      ..clear()
+      ..addAll(route.where((p) => (p - position).length > 1e-6));
+    destinationRoomId = destinationRoom.id;
+    destinationName = destinationRoom.name;
+  }
+
+  /// Consume el tiempo por tramo, sin saltarse esquinas ni las puertas.
+  bool advance(double dt, {required bool Function(V3, V3) mayAdvance}) {
+    if (!walking) return false;
+    var budget = dt * 3.6;
+    while (budget > 1e-8 && _route.isNotEmpty) {
+      final difference = _route.first - position;
+      final length = difference.length;
+      if (length < 1e-6) {
+        _route.removeFirst();
+        continue;
+      }
+      final step = math.min(length, budget);
+      final next = position + difference * (step / length);
+      if (!mayAdvance(position, next)) break;
+      heading = math.atan2(difference.x, difference.z);
+      position = next;
+      budget -= step;
+      if (step >= length - 1e-6) _route.removeFirst();
+    }
+    return !walking;
+  }
+
+  AgentPose poseAt(double time) {
+    if (walking) {
+      final stride = math.sin(time * 10 + phase);
+      return AgentPose(stride.abs() * .045, stride * .035, stride * .55,
+          -stride * .55, stride * .30);
+    }
+    return AgentPose.sample(time, phase, dancing: dancing);
+  }
 }
 
 class OfficeScene {
@@ -230,12 +317,15 @@ class OfficeScene {
         ];
   final List<Furniture> furniture;
   final List<OfficeAgent> agents;
+  final List<OfficeDoor> doors = [
+    for (final room in officeRooms) OfficeDoor(room)
+  ];
   int revision = 0;
 
   Furniture? get dj =>
       furniture.where((f) => f.kind == FurnitureKind.djBooth).firstOrNull;
   int get dancingCount => agents.where((a) => a.dancing).length;
-  bool get clubActive => dancingCount > 0;
+  bool get clubActive => agents.any((a) => a.inClub);
   String serialize() => jsonEncode({
         'version': 1,
         'furniture': {for (final f in furniture) f.id: f.transform}

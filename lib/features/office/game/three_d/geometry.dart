@@ -71,12 +71,57 @@ class OrbitCamera {
 
   CameraFrame frame(Size size) => CameraFrame(this, size);
 
-  void pan(Offset from, Offset to, Size size) {
+  /// Calcula la menor distancia que encuadra todos los extremos del escenario.
+  void fitBounds(V3 minimum, V3 maximum, Size size, {Rect? available}) {
+    if (size.isEmpty) return;
+    target = (minimum + maximum) * .5;
     final view = frame(size);
-    final a = view.onGround(from), b = view.onGround(to);
-    if (a == null || b == null) return;
-    target = V3((target.x + a.x - b.x).clamp(0, 62), target.y,
-        (target.z + a.z - b.z).clamp(0, 44));
+    final center = Offset(size.width / 2, size.height / 2);
+    final region = available != null &&
+            available.contains(center) &&
+            available.left < center.dx &&
+            available.top < center.dy
+        ? available
+        : Offset.zero & size;
+    final left = (center.dx - region.left) / view.focal;
+    final right = (region.right - center.dx) / view.focal;
+    final top = (center.dy - region.top) / view.focal;
+    final bottom = (region.bottom - center.dy) / view.focal;
+    var requiredDistance = minDistance;
+    for (final x in [minimum.x, maximum.x]) {
+      for (final y in [minimum.y, maximum.y]) {
+        for (final z in [minimum.z, maximum.z]) {
+          final relative = V3(x, y, z) - target;
+          final horizontal = relative.dot(view.right);
+          final vertical = relative.dot(view.up);
+          final depth = relative.dot(view.forward);
+          requiredDistance = math.max(
+              requiredDistance,
+              math.max(
+                      horizontal >= 0 ? horizontal / right : -horizontal / left,
+                      vertical >= 0 ? vertical / top : -vertical / bottom) -
+                  depth);
+          requiredDistance = math.max(requiredDistance, .3 - depth);
+        }
+      }
+    }
+    distance = requiredDistance * 1.02;
+  }
+
+  void pan(Offset from, Offset to, Size size) {
+    if (size.isEmpty) return;
+    final delta = to - from;
+    if (!delta.dx.isFinite || !delta.dy.isFinite) return;
+    final view = frame(size);
+    final unitsPerPixel = distance / view.focal;
+    final groundForward = V3(-math.sin(yaw), 0, -math.cos(yaw));
+    // El desplazamiento sigue los ejes de la vista y el nivel de zoom.
+    // Acotar la inclinación evita la aceleración cerca del horizonte.
+    final movement = view.right * (-delta.dx * unitsPerPixel) +
+        groundForward *
+            (delta.dy * unitsPerPixel / math.max(.35, math.sin(pitch)));
+    target = V3((target.x + movement.x).clamp(0, 62), target.y,
+        (target.z + movement.z).clamp(0, 44));
   }
 }
 
