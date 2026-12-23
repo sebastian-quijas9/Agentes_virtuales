@@ -18,6 +18,7 @@ class AgentDetailSheet extends StatelessWidget {
       this.inClub = false,
       this.interactionLabel,
       this.workstationLabel,
+      this.relationshipsSection,
       this.onClubActivity,
       this.task,
       this.destinationName,
@@ -32,6 +33,7 @@ class AgentDetailSheet extends StatelessWidget {
   final bool inTransit, inClub;
   final String? interactionLabel;
   final String? workstationLabel;
+  final Widget? relationshipsSection;
   final ValueChanged<RoutineActivity>? onClubActivity;
   bool get isWalking => inTransit || visualState == VisualState.walking;
   bool get isDancing => visualState == VisualState.dancing;
@@ -182,6 +184,7 @@ class AgentDetailSheet extends StatelessWidget {
                 _section('ESTACIÓN ASIGNADA', workstationLabel!),
               ..._taskDetails(),
               _section('PERSONALIDAD', agent.personality),
+              if (relationshipsSection != null) relationshipsSection!,
               const Text('ÚLTIMOS EVENTOS DE TAREA (MOCK)',
                   style: TextStyle(
                       color: Color(0xFF86D8CD), fontWeight: FontWeight.bold)),

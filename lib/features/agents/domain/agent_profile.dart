@@ -1,4 +1,5 @@
 import 'agent_states.dart';
+import 'agent_personality.dart';
 
 /// Identidad y configuración inicial. Los estados vivos están en sus controladores.
 class AgentProfile {
@@ -10,6 +11,7 @@ class AgentProfile {
     required this.homeRoomId,
     this.initialShift = ShiftState.onDuty,
     required this.personality,
+    this.traits = const AgentPersonality(),
     required this.avatarAsset,
     required this.tileX,
     required this.tileY,
@@ -22,6 +24,7 @@ class AgentProfile {
   final String homeRoomId;
   final ShiftState initialShift;
   final String personality;
+  final AgentPersonality traits;
   final String avatarAsset;
   final double tileX;
   final double tileY;

@@ -8,6 +8,8 @@ import '../../../agents/domain/agent_states.dart';
 import '../../../simulation/domain/agent_routine.dart';
 import 'geometry.dart';
 import 'interaction_point.dart';
+import '../../../social/domain/social_interaction.dart';
+import '../../../social/domain/agent_relationship.dart';
 
 class OfficeRoom {
   const OfficeRoom(
@@ -274,6 +276,9 @@ class OfficeAgent {
   OfficeInteractionPoint? interaction;
   double seatAmount = 0;
   bool waitingForTraffic = false;
+  PairInteraction? socialInteraction;
+  String? socialPartnerName;
+  bool get hasActiveSocial => socialInteraction?.phase == PairPhase.active;
   bool get seated => !walking && interaction?.isSeat == true;
   bool get workingAtDesk =>
       seated &&
@@ -294,33 +299,60 @@ class OfficeAgent {
   bool get dancing =>
       !walking &&
       inClub &&
-      (_routine == null
-          ? profile.initialShift == ShiftState.freeDay
-          : _routine!.phase == RoutinePhase.active &&
-              _routine!.plan.activity == RoutineActivity.dancing);
+      (socialInteraction != null
+          ? hasActiveSocial &&
+              socialInteraction!.kind == SocialInteractionKind.danceTogether
+          : _routine == null
+              ? profile.initialShift == ShiftState.freeDay
+              : _routine!.phase == RoutinePhase.active &&
+                  _routine!.plan.activity == RoutineActivity.dancing);
   VisualState get visualState => waitingForTraffic
       ? VisualState.idle
       : walking
           ? VisualState.walking
           : dancing
               ? VisualState.dancing
-              : seated
-                  ? VisualState.sitting
-                  : _routine?.visualState ?? VisualState.idle;
+              : hasActiveSocial
+                  ? socialInteraction!.kind ==
+                          SocialInteractionKind.coffeeTogether
+                      ? VisualState.drinking
+                      : socialInteraction!.kind ==
+                              SocialInteractionKind.restTogether
+                          ? VisualState.resting
+                          : VisualState.idle
+                  : seated
+                      ? VisualState.sitting
+                      : _routine?.visualState ?? VisualState.idle;
   SocialState get socialState => walking
       ? SocialState.idle
       : dancing
           ? SocialState.dancing
-          : _routine?.socialState ?? SocialState.idle;
+          : hasActiveSocial
+              ? switch (socialInteraction!.kind) {
+                  SocialInteractionKind.conversation => SocialState.chatting,
+                  SocialInteractionKind.coffeeTogether => SocialState.coffee,
+                  SocialInteractionKind.restTogether => SocialState.resting,
+                  SocialInteractionKind.danceTogether => SocialState.dancing,
+                  SocialInteractionKind.celebration => SocialState.celebrating,
+                  SocialInteractionKind.hug => SocialState.hugging,
+                  SocialInteractionKind.kiss => SocialState.kissing,
+                }
+              : socialInteraction != null
+                  ? SocialState.idle
+                  : _routine?.socialState ?? SocialState.idle;
   String get activity => waitingForTraffic
       ? 'CEDIENDO EL PASO'
       : walking
           ? 'CAMINANDO · ${destinationName ?? ''}'
-          : dancing
-              ? 'BAILANDO'
-              : seated
-                  ? 'SENTADO · ${(_routine?.label ?? socialState.label).toUpperCase()}'
-                  : (_routine?.label ?? socialState.label).toUpperCase();
+          : socialInteraction != null
+              ? hasActiveSocial
+                  ? '${socialInteraction!.kind.label.toUpperCase()} · ${socialPartnerName ?? ''}'
+                  : 'ESPERANDO A ${socialPartnerName ?? ''}'
+              : dancing
+                  ? 'BAILANDO'
+                  : seated
+                      ? 'SENTADO · ${(_routine?.label ?? socialState.label).toUpperCase()}'
+                      : (_routine?.label ?? socialState.label).toUpperCase();
 
   void follow(List<V3> route, OfficeRoom destinationRoom) {
     waitingForTraffic = false;
@@ -329,6 +361,13 @@ class OfficeAgent {
       ..addAll(route.where((p) => (p - position).length > 1e-6));
     destinationRoomId = destinationRoom.id;
     destinationName = destinationRoom.name;
+  }
+
+  void stopWalking() {
+    _route.clear();
+    waitingForTraffic = false;
+    destinationName = null;
+    destinationRoomId = null;
   }
 
   /// Consume el tiempo por tramo, sin saltarse esquinas ni las puertas.

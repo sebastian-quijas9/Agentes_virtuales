@@ -95,8 +95,12 @@ class RoutinePolicy {
       required ShiftState shift,
       required WorkState work,
       required DateTime time,
-      required int cycle}) {
+      required int cycle,
+      double? socialEnergy}) {
     if (shift == ShiftState.freeDay || !isWorkTime(time)) {
+      if ((socialEnergy ?? agent.traits.socialEnergy) < .2) {
+        return _social(RoutineActivity.resting);
+      }
       final activities = time.hour >= 18 || time.hour < 9
           ? [
               RoutineActivity.dancing,
@@ -117,10 +121,18 @@ class RoutinePolicy {
                   RoutineActivity.resting,
                   RoutineActivity.dancing
                 ];
-      final activity = activities[cycle % activities.length];
-      return _social(activity,
+      final bias = agent.traits.socialEnergy > .8
+          ? 2
+          : agent.traits.shyness > .7
+              ? 1
+              : 0;
+      final activity = activities[(cycle + bias) % activities.length];
+      final base = _social(activity,
           inClub: (time.hour >= 18 || time.hour < 9) &&
               activity == RoutineActivity.chatting);
+      return RoutinePlan(base.activity, base.roomId,
+          minimumSeconds:
+              base.minimumSeconds + (agent.traits.sociability > .8 ? 15 : 0));
     }
     if (time.hour == 13) {
       return _social(

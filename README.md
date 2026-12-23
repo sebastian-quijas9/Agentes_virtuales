@@ -1,11 +1,11 @@
-# NEXUS LAB 0.7 — Interacción física con el entorno
+# NEXUS LAB 0.8 — Personalidades, amistades y relaciones sociales
 
 Oficina en Flutter y Flame con cámara orbital de 360°, exploración con gestos y
 personajes articulados. La escena utiliza geometría con altura, caras y
 proyección en perspectiva; los muebles y los agentes se pueden ver desde todos
 los lados. Funciona en iOS, Android, escritorio y web.
 
-## Probar la versión 0.7
+## Probar la versión 0.8
 
 Reinicia la app después de actualizar. La simulación arranca automáticamente,
 con el reloj del lunes 5 de enero de 2026 a las **09:55**. Todo es local y simulado;
@@ -30,6 +30,59 @@ agentes de IA ni servicios Spring Boot.
    de cafetería. Con **Noche 19:00**, los agentes alternan baile, conversación,
    café y descanso. En la ficha de alguien dentro del club puedes elegir
    **Bailar**, **Conversar** o **Descansar** sin alterar sus tareas.
+6. Deja correr la simulación: cuando coinciden en cafetería, descanso o club,
+   algunos agentes se invitan a conversar o compartir una actividad. Ambos
+   caminan hasta dos puntos libres y se miran. Acerca la cámara para ver el
+   indicador del encuentro. En **Noche 19:00** también pueden bailar juntos.
+7. Toca NOVA o LUNA y desplázate hasta **Relaciones**: se muestran rasgos,
+   energía, afinidad, confianza, amistad, los dos intereses románticos y eventos.
+   Tienen una historia **Mock** previa con interés mutuo, que permite observar
+   un abrazo breve y posteriormente un beso si coinciden y aceptan. No empiezan
+   como pareja. No todos los encuentros producen romance; deja transcurrir
+   varios minutos o revisa sus acontecimientos. Las órdenes manuales suspenden
+   temporalmente la participación social espontánea.
+8. **Cancelar encuentro** en cualquiera de las dos fichas libera a ambos y
+   devuelve el control a sus rutinas. Pausar la demo, saltar de horario o cambiar
+   el turno de un participante también cancela su encuentro. Las tareas
+   permanecen independientes de estas interacciones.
+
+## Personalidades y relaciones
+
+Cada `AgentProfile` conserva su descripción y añade `AgentPersonality` con
+sociabilidad, reserva de energía social, timidez, creatividad, humor y
+romanticismo normalizados. Las diferencias afectan la compatibilidad, la
+aceptación de invitaciones y la selección/duración de actividades libres.
+La energía disponible baja durante encuentros y se recupera, especialmente
+descansando. Una energía baja favorece una pausa.
+
+`AgentRelationship` es un snapshot inmutable por pareja con afinidad, confianza,
+amistad, intereses románticos **direccionales** e historial. Solo un encuentro
+completado modifica el vínculo; una cancelación no da puntos. Los incrementos
+son pequeños y una experiencia sin sintonía puede reducir afinidad y confianza.
+No basta con que un personaje esté interesado: abrazos y besos necesitan ambos
+intereses ≥65, confianza ≥60, amistad ≥55 y al menos cuatro encuentros previos.
+El vínculo romántico aparece al completar un gesto afectivo positivo y deja
+de autorizarse si ya no cumple esas condiciones.
+
+El repositorio Mock inicia tres historias explícitas: NOVA/LUNA con interés
+mutuo, BYTE/OPS con amistad y ATLAS/ECHO con una afinidad en desarrollo. Los
+demás comienzan sin amistad ni romance. Son datos ficticios, no resultados
+generados ni relaciones entre personas reales.
+
+La coordinación tiene dos fases: reunirse y realizar la actividad. Se reservan
+los dos lugares de forma atómica, se bloquean únicamente las decisiones de
+rutina de los participantes y el temporizador comienza cuando llegan ambos.
+Si cambia su disponibilidad, se pierde un lugar o no llegan en 28 segundos,
+se cancela y se liberan sus recursos. Al terminar vuelven a elegir una rutina
+válida, incluso si deben cambiar de posición dentro de la misma habitación.
+
+Las reglas son locales: no hay llamadas a APIs. Por defecto se revisan candidatos
+cada 6 segundos, con máximo dos parejas simultáneas, 55 segundos de espera por
+agente y 100 por pareja después de cada encuentro. `SocialConfig` permite
+configurar estos valores y la probabilidad de gestos románticos entre parejas
+que ya cumplen los requisitos. `socialSeed` en `NexusOfficeGame` y `SocialRandom`
+inyectable permiten reproducir el azar en pruebas; la secuencia también depende
+de los pasos de actualización y de las órdenes manuales.
 
 ## Puestos, asientos y convivencia
 
@@ -82,14 +135,15 @@ siguen disponibles.
 
 - `WorkState`: idle, researching, designing, writing, coding, testing, deploying,
   done, blocked, error. Se deriva exclusivamente de la tarea.
-- `SocialState`: idle, coffee, chatting, resting, dancing, celebrating.
+- `SocialState`: idle, coffee, chatting, resting, dancing, celebrating, hugging,
+  kissing. El estado de pareja es una capa temporal y no modifica `WorkState`.
 - `ShiftState`: onDuty, freeDay; admite una excepción temporal con caducidad.
 - `VisualState`: idle, walking, working, sitting, resting, drinking, dancing.
   La postura depende de la interacción física. Solo baila quien tiene elegida
   la actividad de baile y ha llegado a su posición de la pista.
 
-Los perfiles solo contienen identidad, departamento, área de trabajo y turno
-inicial. NOVA redacta en Redacción; VISION se encarga del diseño editorial en
+Los perfiles contienen identidad, departamento, área de trabajo, personalidad y
+turno inicial. NOVA redacta en Redacción; VISION se encarga del diseño editorial en
 Diseño. ATLAS investiga para NEXUS MEDIA, BYTE desarrolla para NEXUS TOOLS y
 ECHO comprueba resultados. OPS y VISION también tienen tareas de ejemplo;
 LUNA no tiene tarea asignada.
@@ -162,7 +216,7 @@ reproduce audio.
 
 Selecciona **NEXUS Club** en **Áreas** para acercarte. En la ficha de cualquier agente puedes usar
 **Enviar al club** o **Salir del club** para probar la actividad del equipo.
-LUNA empieza bailando. La ubicación de los agentes es una simulación de la
+LUNA empieza en la pista y después sigue su rutina autónoma. La ubicación de los agentes es una simulación de la
 sesión y no se guarda como parte de la distribución del mobiliario.
 
 ## Estructura
@@ -198,6 +252,18 @@ sesión y no se guarda como parte de la distribución del mobiliario.
   exclusivas y liberación por propietario, independiente del renderizador.
 - `office_movement_controller.dart`: entradas/salidas de asientos, separación,
   espera y resolución de encuentros mediante la navegación existente.
+- `lib/features/agents/domain/agent_personality.dart`: rasgos, compatibilidad e
+  invitaciones, sin dependencias del motor.
+- `lib/features/social/domain/`: vínculos, eventos, fases, contrato del mundo,
+  configuración y azar controlable.
+- `lib/features/social/data/mock_relationship_repository.dart`: historias
+  iniciales locales y contrato sustituible por un repositorio remoto.
+- `lib/features/social/application/`: evolución, energía, selección social y
+  coordinación exclusiva de dos participantes; no depende de Flame.
+- `office_social_world.dart`: adaptador a los puntos libres, reservas, rutas y
+  orientación de los personajes del mundo existente.
+- `lib/features/social/presentation/agent_relationships_section.dart`: sección
+  integrada en la ficha, conservando trabajo, tareas y eventos anteriores.
 - `lib/features/office/data/office_layout_store.dart`: persistencia local.
 - `lib/features/office/presentation/office_screen.dart`: gestos, controles y áreas.
 - `simulation_controls.dart` y `agent_detail_sheet.dart`: panel de pruebas y
@@ -217,7 +283,7 @@ Los agentes siguen usando datos simulados de `MockAgentRepository`.
 
 - No hay backend ni resultados de IA reales. Cambiar de turno no inicia,
   cancela ni altera tareas; pausar la demo sí pausa su avance local.
-- Reloj, tareas, eventos, posiciones y turnos temporales viven solo durante la
+- Reloj, tareas, relaciones, eventos, posiciones y turnos temporales viven solo durante la
   sesión. Reiniciar restaura la demo. Se conserva el guardado anterior del mobiliario.
 - No hay avance en segundo plano ni recuperación de tiempo perdido al suspender
   la app. No se usan timers independientes del ciclo de vida de Flame.
@@ -227,8 +293,15 @@ Los agentes siguen usando datos simulados de `MockAgentRepository`.
 - Las posturas son representaciones provisionales con la geometría existente,
   no un sistema de cinemática inversa. No se debe editar en caliente un mueble
   ocupado; las distribuciones guardadas se aplican antes de iniciar las rutinas.
-- El club permite conversación, descanso y baile. Todavía no se implementan
-  relaciones románticas, emparejamientos ni besos.
+- Los encuentros compartidos utilizan puntos libres de pie. El café y descanso
+  individuales conservan las sillas y sofás de 0.7; las parejas todavía no buscan
+  asientos contiguos. El baile reutiliza las animaciones actuales. Abrazos y
+  besos se representan brevemente con corazones y una etiqueta, sin contacto
+  corporal ni animaciones nuevas de los modelos.
+- Las relaciones solo evolucionan al coincidir en espacios sociales. El azar,
+  el horario y la ocupación pueden retrasar un encuentro; no se fuerza a nadie
+  a hacerse amigo o pareja. El historial conserva los últimos 24 eventos por
+  agente/vínculo y muestra seis acontecimientos recientes en cada ficha.
 - Los ejemplos terminan tras sus tres pasos. Para volver a verlos desde el
   principio, reinicia la app. Una futura integración deberá sustituir el
   repositorio y suministrar snapshots reales, sin simular su progreso.
@@ -252,3 +325,10 @@ En 0.7 también se comprueban puestos asignados, reserva y liberación de asient
 competencia por una silla, cambios de turno antes/después de sentarse, uso de
 cafetería y alternativas, baile frente a conversación, encuentros opuestos en
 puertas y pasillos, personas detenidas y tráfico sostenido con siete agentes.
+En 0.8 se añaden compatibilidad, crecimiento lento, intereses unilaterales,
+reservas atómicas, exclusión de participantes, caducidad, cancelación, pérdida
+de interés, enfriamiento de vínculos, energía, azar reproducible, tiempos de
+espera, continuidad de rutinas y la sección de relaciones en pantalla móvil.
+La prueba del mapa real recorre diez minutos activos y observa café, baile en
+pareja y un gesto romántico, comprueba la orientación y separación de ambos,
+y confirma que las tareas terminan sin cambiar la cámara ni la distribución.

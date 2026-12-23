@@ -13,6 +13,7 @@ import '../data/office_layout_store.dart';
 import '../game/nexus_office_game.dart';
 import '../game/three_d/office_scene.dart';
 import 'simulation_controls.dart';
+import '../../social/presentation/agent_relationships_section.dart';
 
 class OfficeScreen extends StatefulWidget {
   const OfficeScreen(
@@ -117,6 +118,16 @@ class _OfficeScreenState extends State<OfficeScreen> {
               ? 'Esperando para dejar paso'
               : runtime.interactionLabel,
           workstationLabel: _game.interactions.workstationFor(agent.id)?.label,
+          relationshipsSection: AgentRelationshipsSection(
+              agent: agent,
+              agents: _game.scene.agents.map((a) => a.profile).toList(),
+              relationships:
+                  _game.simulation.social?.relationshipsFor(agent.id) ?? [],
+              events: _game.simulation.social?.eventsFor(agent.id) ?? [],
+              energy: _game.simulation.social?.energyFor(agent.id) ??
+                  agent.traits.socialEnergy,
+              currentInteraction: runtime.socialInteraction,
+              onCancel: () => _game.cancelSocialInteraction(agent.id)),
           onClubActivity: (activity) {
             _game.sendToClub(agent.id, activity: activity);
           },

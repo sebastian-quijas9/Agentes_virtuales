@@ -12,10 +12,14 @@ import '../../simulation/application/office_simulation_controller.dart';
 import '../../simulation/domain/agent_routine.dart';
 import '../../tasks/data/mock_agent_task_repository.dart';
 import '../../tasks/domain/agent_task.dart';
+import '../../social/data/mock_relationship_repository.dart';
+import '../../social/domain/agent_relationship.dart';
+import '../../social/domain/social_interaction.dart';
 import '../data/office_layout_store.dart';
 import 'office_routine_world.dart';
 import 'office_interactions.dart';
 import 'office_movement_controller.dart';
+import 'office_social_world.dart';
 import 'three_d/interaction_point.dart';
 import 'three_d/geometry.dart';
 import 'three_d/office_renderer.dart';
@@ -28,10 +32,16 @@ class NexusOfficeGame extends FlameGame {
       {required List<AgentProfile> agents,
       OfficeLayoutStore? layoutStore,
       AgentTaskRepository? taskRepository,
+      AgentRelationshipRepository? relationshipRepository,
+      this.socialSeed = 8008,
+      this.socialConfig = const SocialConfig(),
+      this.enableSocialSimulation = true,
       this.autoStartSimulation = true})
       : scene = OfficeScene(agents),
         _store = layoutStore ?? PreferencesOfficeLayoutStore(),
-        _taskRepository = taskRepository ?? const MockAgentTaskRepository();
+        _taskRepository = taskRepository ?? const MockAgentTaskRepository(),
+        _relationshipRepository =
+            relationshipRepository ?? const MockRelationshipRepository();
 
   final OfficeScene scene;
   late final OfficeNavigation navigation = OfficeNavigation(scene);
@@ -46,7 +56,22 @@ class NexusOfficeGame extends FlameGame {
       walk: (agent, target, room, {point}) => _walkTo(agent, target, room,
           point: point, followCamera: false, showNotice: false));
   late final OfficeSimulationController simulation = OfficeSimulationController(
-      agents: scene.agents.map((a) => a.profile), world: routineWorld);
+      agents: scene.agents.map((a) => a.profile),
+      world: routineWorld,
+      socialWorld: enableSocialSimulation
+          ? OfficeSocialWorld(
+              scene: scene,
+              navigation: navigation,
+              interactions: interactions,
+              movement: movement,
+              routines: () => simulation.routines)
+          : null,
+      socialRandom: SeededSocialRandom(socialSeed),
+      socialConfig: socialConfig);
+  final AgentRelationshipRepository _relationshipRepository;
+  final int socialSeed;
+  final SocialConfig socialConfig;
+  final bool enableSocialSimulation;
   final AgentTaskRepository _taskRepository;
   final bool autoStartSimulation;
   final OrbitCamera camera3d = OrbitCamera();
@@ -101,6 +126,15 @@ class NexusOfficeGame extends FlameGame {
       simulation.loadTasks([]);
       notice =
           'No se pudieron cargar las tareas Mock. La oficina sigue disponible.';
+    }
+    try {
+      final relationships = await _relationshipRepository.getRelationships();
+      if (_released) return;
+      simulation.social?.loadRelationships(relationships);
+    } on Exception {
+      if (_released) return;
+      notice =
+          'No se pudieron cargar las relaciones Mock. Los vínculos nuevos siguen disponibles.';
     }
     _syncRoutines();
     renderer.prepare(scene);
@@ -166,6 +200,16 @@ class NexusOfficeGame extends FlameGame {
   void _syncRoutines() {
     for (final agent in scene.agents) {
       agent.applyRoutine(simulation.routines.statusFor(agent.profile.id));
+      agent.socialInteraction =
+          simulation.social?.coordinator.forAgent(agent.profile.id);
+      agent.socialPartnerName = agent.socialInteraction == null
+          ? null
+          : scene.agents
+              .firstWhere((a) =>
+                  a.profile.id ==
+                  agent.socialInteraction!.partnerOf(agent.profile.id))
+              .profile
+              .name;
       if (!agent.walking &&
           agent.visualState == VisualState.working &&
           agent.interaction == null) {
@@ -191,10 +235,13 @@ class NexusOfficeGame extends FlameGame {
     } else {
       simulation.pause();
     }
+    _syncRoutines();
     _notify();
   }
 
   void setAgentFreeDay(String id, bool enabled) {
+    simulation.social?.coordinator.cancelForAgent(id, simulation.clock.now,
+        reason: 'Cambió el turno del personaje.');
     simulation.routines.setShift(id,
         enabled ? ShiftState.freeDay : ShiftState.onDuty, simulation.clock.now);
     if (simulation.running) simulation.routines.update(0, simulation.clock.now);
@@ -462,6 +509,7 @@ class NexusOfficeGame extends FlameGame {
 
   bool sendToClub(String id,
       {RoutineActivity activity = RoutineActivity.dancing}) {
+    cancelSocialInteraction(id);
     final agent = scene.agents.firstWhere((a) => a.profile.id == id);
     if (agent.walking ||
         (agent.dancing && activity == RoutineActivity.dancing)) {
@@ -480,6 +528,7 @@ class NexusOfficeGame extends FlameGame {
   }
 
   bool returnFromClub(String id) {
+    cancelSocialInteraction(id);
     final agent = scene.agents.firstWhere((a) => a.profile.id == id);
     if (agent.walking) return false;
     final target = id == 'luna'
@@ -504,6 +553,15 @@ class NexusOfficeGame extends FlameGame {
       _notify();
     }
     return moved;
+  }
+
+  void cancelSocialInteraction(String id) {
+    if (simulation.social?.coordinator
+            .cancelForAgent(id, simulation.clock.now) ==
+        true) {
+      _syncRoutines();
+      _notify();
+    }
   }
 
   bool _walkTo(OfficeAgent agent, V3 target, OfficeRoom destination,

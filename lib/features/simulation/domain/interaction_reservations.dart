@@ -11,6 +11,16 @@ class InteractionReservations {
     return true;
   }
 
+  /// Todo o nada: evita que un encuentro reserve solamente uno de sus lugares.
+  bool reserveAll(Map<String, String> claims) {
+    if (claims.entries
+        .any((e) => _owners[e.key] != null && _owners[e.key] != e.value)) {
+      return false;
+    }
+    _owners.addAll(claims);
+    return true;
+  }
+
   bool release(String pointId, String agentId) {
     if (_owners[pointId] != agentId) return false;
     _owners.remove(pointId);

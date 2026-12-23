@@ -225,6 +225,8 @@ void main() {
     expect(find.text('Trabajo: Investigando'), findsOneWidget);
     expect(find.text('Visual: Sentado'), findsOneWidget);
     expect(find.text('DEMOSTRACIÓN · DATOS MOCK'), findsOneWidget);
+    expect(find.text('Relaciones'), findsOneWidget);
+    expect(find.text('Rasgos de personalidad'), findsOneWidget);
     await tester.tap(find.byTooltip('Cerrar'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Áreas'));

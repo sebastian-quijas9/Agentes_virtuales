@@ -5,7 +5,7 @@
   "packages": [
     {
       "name": "nexus_lab",
-      "version": "0.7.0+7",
+      "version": "0.8.0+8",
       "dependencies": [
         "flame",
         "flutter",

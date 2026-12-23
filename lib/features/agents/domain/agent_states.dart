@@ -42,7 +42,9 @@ enum SocialState {
   chatting,
   resting,
   dancing,
-  celebrating;
+  celebrating,
+  hugging,
+  kissing;
 
   String get label => switch (this) {
         idle => 'Disponible',
@@ -51,6 +53,8 @@ enum SocialState {
         resting => 'Descansando',
         dancing => 'Bailando',
         celebrating => 'Celebrando',
+        hugging => 'Abrazando',
+        kissing => 'Beso breve',
       };
 }
 

@@ -27,6 +27,16 @@ class OfficeMovementController {
   static const separation = .82;
   int _frame = 0;
 
+  List<V3>? _navigate(V3 start, V3 end, List<V3> avoid) {
+    if (navigation.isWalkable(start) &&
+        navigation.isWalkable(end) &&
+        navigation.segmentClear(start, end) &&
+        avoid.every((p) => OfficeNavigation.clearOfAgent(start, end, p, .9))) {
+      return [start, end];
+    }
+    return navigation.route(start, end, avoid: avoid);
+  }
+
   Set<String> interactionFurniture(OfficeAgent agent, V3 from) => {
         for (final point in [
           agent.interaction,
@@ -57,7 +67,7 @@ class OfficeMovementController {
             (o) => OfficeNavigation.clearOfAgent(start, candidate, o, .9))) {
           continue;
         }
-        final continuation = navigation.route(candidate, end, avoid: avoid);
+        final continuation = _navigate(candidate, end, avoid);
         if (continuation != null) {
           exit = candidate;
           route = continuation;
@@ -68,7 +78,7 @@ class OfficeMovementController {
       prefix.add(exit);
       start = exit;
     }
-    route ??= navigation.route(start, end, avoid: avoid);
+    route ??= _navigate(start, end, avoid);
     if (route == null) return null;
     if (point != null &&
         approach != null &&
@@ -299,7 +309,7 @@ class OfficeMovementController {
         (p - agent.position).length - (p - blocker.position).length * .8;
     candidates.sort((a, b) => score(a).compareTo(score(b)));
     for (final p in candidates.take(20)) {
-      final route = navigation.route(agent.position, p, avoid: _others(agent));
+      final route = _navigate(agent.position, p, _others(agent));
       if (route != null) {
         agent.follow(route, goal.room);
         goal.yielding = true;
@@ -333,8 +343,7 @@ class OfficeMovementController {
         (p - requester.position).length * .15;
     candidates.sort((a, b) => score(a).compareTo(score(b)));
     for (final point in candidates.take(16)) {
-      final route =
-          navigation.route(blocker.position, point, avoid: _others(blocker));
+      final route = _navigate(blocker.position, point, _others(blocker));
       if (route == null) continue;
       final room = navigation.roomAt(point) ?? fallback;
       _journeys[blocker.profile.id] = _Journey(point, room, null, null);
@@ -347,5 +356,40 @@ class OfficeMovementController {
   void dispose() {
     _journeys.clear();
     interactions.dispose();
+  }
+
+  /// Cancela una intención sin saltar de posición ni dejar el destino reservado.
+  /// Si se interrumpe la salida de una silla, vuelve a ocuparla de forma segura.
+  void cancel(OfficeAgent agent) {
+    _journeys.remove(agent.profile.id);
+    agent.stopWalking();
+    final previous = agent.interaction;
+    final keepSeat = previous?.isSeat == true &&
+        (agent.position - previous!.position).length < 1.06;
+    interactions.reservations
+        .releaseAgent(agent.profile.id, except: {if (keepSeat) previous.id});
+    if (keepSeat) {
+      if ((agent.position - previous.position).length > .02) {
+        final room = officeRooms.firstWhere((r) => r.id == previous.roomId);
+        moveTo(agent, previous.position, room, point: previous);
+      }
+      return;
+    }
+    agent.interaction = null;
+    agent.seatAmount = 0;
+    if (!navigation.isWalkable(agent.position)) {
+      final room = navigation.roomAt(agent.position);
+      if (room == null) return;
+      final candidates = <V3>[
+        for (var dx = -2.0; dx <= 2; dx += .5)
+          for (var dz = -2.0; dz <= 2; dz += .5)
+            if (navigation.isWalkable(agent.position + V3(dx, 0, dz)))
+              agent.position + V3(dx, 0, dz),
+      ]..sort((a, b) =>
+          (a - agent.position).length.compareTo((b - agent.position).length));
+      for (final p in candidates) {
+        if (moveTo(agent, p, room)) break;
+      }
+    }
   }
 }

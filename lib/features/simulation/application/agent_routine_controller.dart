@@ -21,6 +21,7 @@ class _Routine {
   double remaining;
   int cycle;
   bool forced = true, manual = false;
+  bool needsReposition = false;
   final List<RoutineEvent> events = [];
   ShiftState get shift => override ?? profile.initialShift;
   void log(DateTime now, String message) {
@@ -42,6 +43,7 @@ class AgentRoutineController {
       {required Iterable<AgentProfile> agents,
       required this.world,
       required this.workStateFor,
+      this.socialEnergyFor,
       this.policy = const RoutinePolicy()}) {
     var index = 0;
     for (final agent in agents) {
@@ -50,6 +52,19 @@ class AgentRoutineController {
   }
   final RoutineWorld world;
   final WorkState Function(String) workStateFor;
+  final double? Function(String)? socialEnergyFor;
+  final Set<String> _socialHolds = {};
+  bool isSociallyHeld(String id) => _socialHolds.contains(id);
+  void holdForSocial(Iterable<String> ids) => _socialHolds.addAll(ids);
+  void releaseFromSocial(Iterable<String> ids) {
+    for (final id in ids) {
+      _socialHolds.remove(id);
+      final entry = _entry(id);
+      entry.forced = true;
+      entry.needsReposition = true;
+    }
+  }
+
   final RoutinePolicy policy;
   final Map<String, _Routine> _routines = {};
 
@@ -71,6 +86,7 @@ class AgentRoutineController {
         changed = true;
       }
       if (world.isWalking(entry.profile.id)) continue;
+      if (_socialHolds.contains(entry.profile.id)) continue;
       if (entry.phase == RoutinePhase.travelling) {
         arrived(entry.profile.id, now);
         changed = true;
@@ -84,8 +100,10 @@ class AgentRoutineController {
           shift: entry.shift,
           work: workStateFor(entry.profile.id),
           time: now,
+          socialEnergy: socialEnergyFor?.call(entry.profile.id),
           cycle: entry.cycle);
-      if (entry.phase == RoutinePhase.active &&
+      if (!entry.needsReposition &&
+          entry.phase == RoutinePhase.active &&
           plan.activity == entry.plan.activity &&
           plan.roomId == entry.plan.roomId) {
         entry.remaining = plan.minimumSeconds;
@@ -109,6 +127,7 @@ class AgentRoutineController {
         continue;
       }
       entry.plan = plan;
+      entry.needsReposition = false;
       entry.phase = world.isWalking(entry.profile.id)
           ? RoutinePhase.travelling
           : RoutinePhase.active;
@@ -141,6 +160,7 @@ class AgentRoutineController {
     entry.remaining = 45;
     entry.forced = false;
     entry.manual = true;
+    entry.needsReposition = false;
     entry.log(now,
         'Indicación manual: ${activity.label.toLowerCase()} (45 s al llegar).');
   }

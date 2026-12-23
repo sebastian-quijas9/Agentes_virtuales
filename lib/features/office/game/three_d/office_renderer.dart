@@ -9,6 +9,8 @@ import 'geometry.dart';
 import 'mesh.dart';
 import 'office_models.dart';
 import 'office_scene.dart';
+import '../../../social/domain/social_interaction.dart';
+import '../../../social/domain/agent_relationship.dart';
 
 class _FaceOnScreen {
   const _FaceOnScreen(
@@ -258,7 +260,66 @@ class OfficeRenderer {
     lastTriangleCount = _staticTriangles +
         dynamic.fold(0, (sum, face) => sum + face.points.length - 2);
     if (selected != null) _selection(canvas, frame, selected);
+    _socialEffects(canvas, frame, scene, time, camera.distance);
     _labels(canvas, frame, scene, camera.distance);
+  }
+
+  void _socialEffects(Canvas canvas, CameraFrame frame, OfficeScene scene,
+      double time, double distance) {
+    if (distance > 85) return;
+    final seen = <String>{};
+    for (final actor in scene.agents) {
+      final pair = actor.socialInteraction;
+      if (pair == null ||
+          pair.phase != PairPhase.active ||
+          !seen.add(pair.id)) {
+        continue;
+      }
+      final partner = scene.agents
+          .where((a) => a.profile.id == pair.partnerOf(actor.profile.id))
+          .firstOrNull;
+      if (partner == null) continue;
+      final p = frame.project(
+          (actor.position + partner.position) * .5 + const V3(0, 3.95, 0));
+      if (p == null) continue;
+      final center = p.point + Offset(0, math.sin(time * 3) * 3);
+      final romantic = pair.kind == SocialInteractionKind.hug ||
+          pair.kind == SocialInteractionKind.kiss;
+      final color =
+          romantic ? const Color(0xFFF3A3C5) : const Color(0xFFB5DBCB);
+      if (romantic) {
+        canvas.save();
+        canvas.translate(center.dx - 9, center.dy - 20);
+        final heart = Path()
+          ..addPolygon(const [
+            Offset(0, 3),
+            Offset(3, 0),
+            Offset(6, 0),
+            Offset(9, 3),
+            Offset(12, 0),
+            Offset(15, 0),
+            Offset(18, 3),
+            Offset(18, 7),
+            Offset(9, 16),
+            Offset(0, 7)
+          ], true);
+        canvas.drawPath(heart, Paint()..color = color);
+        canvas.restore();
+      } else {
+        for (var i = 0; i < 3; i++) {
+          canvas.drawCircle(
+              center + Offset((i - 1) * 6, -9), 2, Paint()..color = color);
+        }
+      }
+      final text = _text(pair.kind.label, 9, color);
+      final rect = Rect.fromCenter(
+          center: center + const Offset(0, 12),
+          width: text.width + 16,
+          height: 22);
+      canvas.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(8)),
+          Paint()..color = const Color(0xEB263D49));
+      text.paint(canvas, rect.topLeft + const Offset(8, 5));
+    }
   }
 
   int _drawFaces(Canvas canvas, List<_FaceOnScreen> faces) {
