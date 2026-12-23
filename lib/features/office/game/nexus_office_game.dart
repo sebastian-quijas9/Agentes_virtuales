@@ -7,7 +7,16 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart' show EdgeInsets;
 
 import '../../agents/domain/agent_profile.dart';
+import '../../agents/domain/agent_states.dart';
+import '../../simulation/application/office_simulation_controller.dart';
+import '../../simulation/domain/agent_routine.dart';
+import '../../tasks/data/mock_agent_task_repository.dart';
+import '../../tasks/domain/agent_task.dart';
 import '../data/office_layout_store.dart';
+import 'office_routine_world.dart';
+import 'office_interactions.dart';
+import 'office_movement_controller.dart';
+import 'three_d/interaction_point.dart';
 import 'three_d/geometry.dart';
 import 'three_d/office_renderer.dart';
 import 'three_d/office_navigation.dart';
@@ -16,12 +25,30 @@ import 'three_d/office_scene.dart';
 /// Flame aporta el ciclo de vida; la escena se proyecta desde geometría 3D.
 class NexusOfficeGame extends FlameGame {
   NexusOfficeGame(
-      {required List<AgentProfile> agents, OfficeLayoutStore? layoutStore})
+      {required List<AgentProfile> agents,
+      OfficeLayoutStore? layoutStore,
+      AgentTaskRepository? taskRepository,
+      this.autoStartSimulation = true})
       : scene = OfficeScene(agents),
-        _store = layoutStore ?? PreferencesOfficeLayoutStore();
+        _store = layoutStore ?? PreferencesOfficeLayoutStore(),
+        _taskRepository = taskRepository ?? const MockAgentTaskRepository();
 
   final OfficeScene scene;
   late final OfficeNavigation navigation = OfficeNavigation(scene);
+  late final OfficeInteractions interactions =
+      OfficeInteractions(scene, navigation);
+  late final OfficeMovementController movement =
+      OfficeMovementController(scene, navigation, interactions);
+  late final OfficeRoutineWorld routineWorld = OfficeRoutineWorld(
+      scene: scene,
+      navigation: navigation,
+      interactions: interactions,
+      walk: (agent, target, room, {point}) => _walkTo(agent, target, room,
+          point: point, followCamera: false, showNotice: false));
+  late final OfficeSimulationController simulation = OfficeSimulationController(
+      agents: scene.agents.map((a) => a.profile), world: routineWorld);
+  final AgentTaskRepository _taskRepository;
+  final bool autoStartSimulation;
   final OrbitCamera camera3d = OrbitCamera();
   final OfficeRenderer renderer = OfficeRenderer();
   final ValueNotifier<int> changes = ValueNotifier(0);
@@ -63,7 +90,21 @@ class NexusOfficeGame extends FlameGame {
     } on Exception {
       notice = 'No se pudo recuperar la distribución guardada.';
     }
+    if (_released) return;
+    try {
+      final tasks = await _taskRepository.getTasks();
+      if (_released) return;
+      final ids = scene.agents.map((a) => a.profile.id).toSet();
+      simulation.loadTasks(tasks.where((t) => ids.contains(t.assignedAgentId)));
+    } on Exception {
+      if (_released) return;
+      simulation.loadTasks([]);
+      notice =
+          'No se pudieron cargar las tareas Mock. La oficina sigue disponible.';
+    }
+    _syncRoutines();
     renderer.prepare(scene);
+    if (autoStartSimulation) simulation.start();
     _notify();
   }
 
@@ -82,21 +123,23 @@ class NexusOfficeGame extends FlameGame {
 
   @override
   void update(double dt) {
+    if (_released || !dt.isFinite || dt < 0) return;
     super.update(dt);
     elapsed += dt;
     final step = dt.clamp(0.0, .1);
+    var changed = simulation.update(step);
     for (final door in scene.doors) {
       door.update(step, scene.agents);
     }
-    var changed = false;
+    final previousRooms = {
+      for (final a in scene.agents)
+        a.profile.id: navigation.roomAt(a.position)?.id
+    };
+    final arrivals = movement.update(step);
     for (final agent in scene.agents) {
-      if (!agent.walking) continue;
-      final previousRoom = navigation.roomAt(agent.position)?.id;
-      final arrived = agent.advance(step,
-          mayAdvance: (from, to) => scene.doors.every(
-              (door) => door.openness >= .9 || !door.guardsSegment(from, to)));
-      if (arrived) {
+      if (arrivals.contains(agent.profile.id)) {
         changed = true;
+        simulation.routines.arrived(agent.profile.id, simulation.clock.now);
         if (_followAgentId == agent.profile.id) {
           final destination = officeRooms
               .where((r) => r.id == agent.destinationRoomId)
@@ -106,14 +149,64 @@ class NexusOfficeGame extends FlameGame {
         }
         agent.destinationName = null;
         agent.destinationRoomId = null;
-      } else if (previousRoom != navigation.roomAt(agent.position)?.id) {
+      } else if (previousRooms[agent.profile.id] !=
+          navigation.roomAt(agent.position)?.id) {
         changed = true;
       }
       if (_followAgentId == agent.profile.id) {
         camera3d.target = agent.position + const V3(0, .65, 0);
       }
     }
-    if (changed) _notify();
+    if (changed) {
+      _syncRoutines();
+      _notify();
+    }
+  }
+
+  void _syncRoutines() {
+    for (final agent in scene.agents) {
+      agent.applyRoutine(simulation.routines.statusFor(agent.profile.id));
+      if (!agent.walking &&
+          agent.visualState == VisualState.working &&
+          agent.interaction == null) {
+        final desks = scene.furniture
+            .where((f) =>
+                f.roomId == agent.profile.homeRoomId &&
+                f.kind == FurnitureKind.desk)
+            .toList()
+          ..sort((a, b) => (a.position - agent.position)
+              .length
+              .compareTo((b.position - agent.position).length));
+        if (desks.isNotEmpty) {
+          final delta = desks.first.position - agent.position;
+          agent.heading = math.atan2(delta.x, delta.z);
+        }
+      }
+    }
+  }
+
+  void setSimulationRunning(bool running) {
+    if (running) {
+      simulation.start();
+    } else {
+      simulation.pause();
+    }
+    _notify();
+  }
+
+  void setAgentFreeDay(String id, bool enabled) {
+    simulation.routines.setShift(id,
+        enabled ? ShiftState.freeDay : ShiftState.onDuty, simulation.clock.now);
+    if (simulation.running) simulation.routines.update(0, simulation.clock.now);
+    _syncRoutines();
+    _notify();
+  }
+
+  void setSimulatedHour(int hour, [int minute = 0]) {
+    simulation.setHour(hour, minute);
+    if (simulation.running) simulation.routines.update(0, simulation.clock.now);
+    _syncRoutines();
+    _notify();
   }
 
   void updateViewport(Size viewport,
@@ -367,26 +460,23 @@ class NexusOfficeGame extends FlameGame {
   bool isDancing(String id) =>
       scene.agents.any((a) => a.profile.id == id && a.dancing);
 
-  bool sendToClub(String id) {
+  bool sendToClub(String id,
+      {RoutineActivity activity = RoutineActivity.dancing}) {
     final agent = scene.agents.firstWhere((a) => a.profile.id == id);
-    if (agent.walking || agent.dancing) return false;
-    const spots = [
-      V3(52.5, 0, 34),
-      V3(54.5, 0, 35),
-      V3(56.5, 0, 34),
-      V3(52.5, 0, 36.5),
-      V3(56.5, 0, 36.5),
-      V3(54.5, 0, 37.5),
-      V3(54.5, 0, 32)
-    ];
-    final target = spots.firstWhere(
-        (spot) => scene.agents.every((other) =>
-            identical(agent, other) ||
-            ((other.position - spot).length > 1 &&
-                (other.destination == null ||
-                    (other.destination! - spot).length > 1))),
-        orElse: () => spots.last);
-    return _walkTo(agent, target, clubRoom);
+    if (agent.walking ||
+        (agent.dancing && activity == RoutineActivity.dancing)) {
+      return false;
+    }
+    final moved =
+        routineWorld.moveToRoom(id, 'club', forWork: false, activity: activity);
+    if (moved) {
+      simulation.routines
+          .manualActivity(id, activity, clubRoom.id, simulation.clock.now);
+      _followManual(agent, clubRoom);
+      _syncRoutines();
+      _notify();
+    }
+    return moved;
   }
 
   bool returnFromClub(String id) {
@@ -396,28 +486,58 @@ class NexusOfficeGame extends FlameGame {
         ? const V3(53, 0, 12)
         : V3(agent.profile.tileX, 0, agent.profile.tileY);
     final room = navigation.roomAt(target);
-    return room != null && _walkTo(agent, target, room);
+    final atWork =
+        simulation.routines.statusFor(id).shiftState == ShiftState.onDuty &&
+            simulation.tasks.workStateFor(id).isActive;
+    final action = atWork
+        ? RoutineActivity.work
+        : id == 'luna'
+            ? RoutineActivity.resting
+            : RoutineActivity.waiting;
+    final moved = room != null &&
+        routineWorld.moveToRoom(id, room.id, forWork: atWork, activity: action);
+    if (moved) {
+      simulation.routines
+          .manualActivity(id, action, room.id, simulation.clock.now);
+      _followManual(agent, room);
+      _syncRoutines();
+      _notify();
+    }
+    return moved;
   }
 
-  bool _walkTo(OfficeAgent agent, V3 target, OfficeRoom destination) {
-    final route = navigation.route(agent.position, target);
-    if (route == null) {
-      notice =
-          'No hay paso libre hacia ${destination.name}. Revisa la puerta y el mobiliario.';
-      _notify();
+  bool _walkTo(OfficeAgent agent, V3 target, OfficeRoom destination,
+      {bool followCamera = true,
+      bool showNotice = true,
+      OfficeInteractionPoint? point}) {
+    if (!movement.moveTo(agent, target, destination, point: point)) {
+      if (showNotice) {
+        notice =
+            'No hay paso libre hacia ${destination.name}. Revisa la puerta y el mobiliario.';
+        _notify();
+      }
       return false;
     }
-    agent.follow(route, destination);
-    notice = null;
-    if (agent.walking) {
+    if (showNotice) notice = null;
+    if (followCamera && agent.walking) {
       focusRoom(navigation.roomAt(agent.position) ?? destination);
       camera3d.target = agent.position + const V3(0, .65, 0);
       _followAgentId = agent.profile.id;
+    } else if (followCamera) {
+      focusRoom(destination);
+    }
+    if (followCamera || showNotice) _notify();
+    return true;
+  }
+
+  void _followManual(OfficeAgent agent, OfficeRoom destination) {
+    if (agent.walking) {
+      focusRoom(navigation.roomAt(agent.position) ?? destination);
+      _followAgentId = agent.profile.id;
+      camera3d.target = agent.position + const V3(0, .65, 0);
     } else {
       focusRoom(destination);
     }
-    _notify();
-    return true;
   }
 
   void toggleAtlasWalk() {
@@ -428,6 +548,16 @@ class NexusOfficeGame extends FlameGame {
     if (_walkTo(
         atlas, target, officeRooms.firstWhere((r) => r.id == 'research'))) {
       _atlasAtDesk = !_atlasAtDesk;
+      final atWork = simulation.routines.statusFor('atlas').shiftState ==
+              ShiftState.onDuty &&
+          simulation.tasks.workStateFor('atlas').isActive;
+      simulation.routines.manualActivity(
+          'atlas',
+          atWork ? RoutineActivity.work : RoutineActivity.waiting,
+          'research',
+          simulation.clock.now);
+      _syncRoutines();
+      _notify();
     }
   }
 
@@ -435,6 +565,8 @@ class NexusOfficeGame extends FlameGame {
     if (_released) return;
     pauseEngine();
     _released = true;
+    simulation.dispose();
+    movement.dispose();
     renderer.dispose();
     changes.dispose();
   }

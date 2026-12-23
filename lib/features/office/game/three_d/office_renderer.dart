@@ -38,7 +38,7 @@ class OfficeRenderer {
   int lastFrameTriangles = 0;
   int _staticTriangles = 0;
   final _poseProjections = <String, List<_FaceOnScreen>>{};
-  final _idleMeshes = <String, (V3, double, Mesh3)>{};
+  final _idleMeshes = <String, (V3, double, int, Mesh3)>{};
   static final _sun = const V3(-.45, 1, .65).normalized;
 
   static int _compare(_FaceOnScreen a, _FaceOnScreen b) => a.layer == b.layer
@@ -94,11 +94,12 @@ class OfficeRenderer {
         cached.$1.x == p.x &&
         cached.$1.y == p.y &&
         cached.$1.z == p.z &&
-        cached.$2 == agent.heading) {
-      return cached.$3;
+        cached.$2 == agent.heading &&
+        cached.$3 == agent.poseKey) {
+      return cached.$4;
     }
     final mesh = OfficeModels.agent(agent, 0);
-    _idleMeshes[agent.profile.id] = (p, agent.heading, mesh);
+    _idleMeshes[agent.profile.id] = (p, agent.heading, agent.poseKey, mesh);
     return mesh;
   }
 
@@ -128,12 +129,18 @@ class OfficeRenderer {
     final frame = camera.frame(size);
     final idle = scene.agents
         .where((agent) =>
-            !agent.dancing && !movingAgentIds.contains(agent.profile.id))
+            !agent.animated && !movingAgentIds.contains(agent.profile.id))
         .toList();
     final actorsKey = Object.hashAll(scene.agents
         .where((a) => !movingAgentIds.contains(a.profile.id))
-        .map((agent) => Object.hash(agent.profile.id, agent.position.x,
-            agent.position.y, agent.position.z, agent.heading)));
+        .map((agent) => Object.hash(
+            agent.profile.id,
+            agent.position.x,
+            agent.position.y,
+            agent.position.z,
+            agent.heading,
+            agent.poseKey,
+            agent.animated)));
     var openDoors = 0;
     for (var i = 0; i < scene.doors.length; i++) {
       if (scene.doors[i].openness > 0) openDoors |= 1 << i;
@@ -204,15 +211,15 @@ class OfficeRenderer {
               frame)));
     }
     for (final agent in scene.agents) {
-      if ((!agent.dancing && !movingAgentIds.contains(agent.profile.id)) ||
+      if ((!agent.animated && !movingAgentIds.contains(agent.profile.id)) ||
           !_boxVisible(frame, agent.position + const V3(-.7, 0, -.7),
               agent.position + const V3(.7, 3, .7))) {
         continue;
       }
-      if (agent.dancing) {
+      if (agent.animated) {
         final phase = (time * 24).floor() % 24;
         dynamic.addAll(_poseProjections.putIfAbsent(
-            '${agent.profile.id}/$phase',
+            '${agent.profile.id}/${agent.poseKey}/$phase',
             () => _project(OfficeModels.agent(agent, time), frame)));
       } else {
         dynamic.addAll(_project(OfficeModels.agent(agent, time), frame));

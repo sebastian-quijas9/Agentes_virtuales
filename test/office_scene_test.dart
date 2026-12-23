@@ -31,6 +31,7 @@ class MemoryLayoutStore implements OfficeLayoutStore {
 
 NexusOfficeGame makeGame([MemoryLayoutStore? store]) => NexusOfficeGame(
     agents: MockAgentRepository.agents,
+    autoStartSimulation: false,
     layoutStore: store ?? MemoryLayoutStore())
   ..updateViewport(const Size(390, 844));
 
@@ -267,7 +268,7 @@ void main() {
     game.release();
   });
 
-  test('Todos los ocupantes del club bailan por ubicación y paran al salir',
+  test('Los agentes con actividad de baile bailan en la pista y paran al salir',
       () {
     final game = makeGame();
     expect(game.isDancing('luna'), isTrue);
@@ -393,7 +394,8 @@ void main() {
     await tester.runAsync(() async {
       await tester.pumpWidget(MaterialApp(
           theme: ThemeData.dark(useMaterial3: true),
-          home: OfficeScreen(layoutStore: MemoryLayoutStore())));
+          home: OfficeScreen(
+              layoutStore: MemoryLayoutStore(), autoStartSimulation: false)));
       game = tester
           .widget<GameWidget<NexusOfficeGame>>(
               find.byType(GameWidget<NexusOfficeGame>))
@@ -501,7 +503,8 @@ void main() {
     await tester.runAsync(() async {
       await tester.pumpWidget(MaterialApp(
           theme: ThemeData.dark(useMaterial3: true),
-          home: OfficeScreen(layoutStore: MemoryLayoutStore())));
+          home: OfficeScreen(
+              layoutStore: MemoryLayoutStore(), autoStartSimulation: false)));
       game = tester
           .widget<GameWidget<NexusOfficeGame>>(
               find.byType(GameWidget<NexusOfficeGame>))

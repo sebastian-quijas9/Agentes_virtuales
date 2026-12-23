@@ -1,21 +1,40 @@
 import 'package:flutter/material.dart';
 
 import '../domain/agent_profile.dart';
+import '../domain/agent_states.dart';
+import '../../simulation/domain/agent_routine.dart';
+import '../../simulation/domain/simulated_clock.dart';
+import '../../tasks/domain/agent_task.dart';
 import 'agent_colors.dart';
 
 class AgentDetailSheet extends StatelessWidget {
   const AgentDetailSheet(
       {super.key,
       required this.agent,
-      this.isDancing = false,
-      this.isWalking = false,
+      required this.routine,
+      required this.visualState,
+      required this.socialState,
+      this.inTransit = false,
+      this.inClub = false,
+      this.interactionLabel,
+      this.workstationLabel,
+      this.onClubActivity,
+      this.task,
       this.destinationName,
       this.location,
       this.onToggleClub});
 
   final AgentProfile agent;
-  final bool isDancing;
-  final bool isWalking;
+  final AgentRoutineStatus routine;
+  final VisualState visualState;
+  final SocialState socialState;
+  final AgentTask? task;
+  final bool inTransit, inClub;
+  final String? interactionLabel;
+  final String? workstationLabel;
+  final ValueChanged<RoutineActivity>? onClubActivity;
+  bool get isWalking => inTransit || visualState == VisualState.walking;
+  bool get isDancing => visualState == VisualState.dancing;
   final String? destinationName;
   final String? location;
   final VoidCallback? onToggleClub;
@@ -84,22 +103,31 @@ class AgentDetailSheet extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 16),
+              const Text('DEMOSTRACIÓN · DATOS MOCK',
+                  style: TextStyle(
+                      fontSize: 10,
+                      letterSpacing: 1,
+                      color: AgentColors.activity)),
+              const SizedBox(height: 6),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 Chip(
-                    label: Text(isWalking
-                        ? 'CAMINANDO'
-                        : isDancing
-                            ? 'DESCANSO'
-                            : agent.workState)),
-                Chip(
-                    label: Text(isWalking
-                        ? 'EN CAMINO'
-                        : isDancing
-                            ? 'BAILANDO'
-                            : agent.socialState == 'BAILANDO'
-                                ? 'DESCANSANDO'
-                                : agent.socialState)),
+                    label: Text(
+                        'Trabajo: ${(task?.workState ?? WorkState.idle).label}')),
+                Chip(label: Text('Social: ${socialState.label}')),
+                Chip(label: Text('Turno: ${routine.shiftState.label}')),
+                Chip(label: Text('Visual: ${visualState.label}')),
               ]),
+              if (routine.shiftOverrideUntil != null)
+                Text(
+                    'Turno temporal hasta las ${SimulatedClock.format(routine.shiftOverrideUntil!)} del reloj simulado.',
+                    style: const TextStyle(
+                        fontSize: 12, color: AgentColors.activity)),
+              if (routine.phase == RoutinePhase.blocked)
+                const Padding(
+                    padding: EdgeInsets.only(top: 8),
+                    child: Text(
+                        'Ruta bloqueada: espera un paso libre y volverá a intentarlo.',
+                        style: TextStyle(color: AgentColors.role))),
               if (onToggleClub != null)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 10),
@@ -107,37 +135,73 @@ class AgentDetailSheet extends StatelessWidget {
                     onPressed: isWalking ? null : onToggleClub,
                     icon: Icon(isWalking
                         ? Icons.directions_walk
-                        : isDancing
+                        : inClub
                             ? Icons.meeting_room_outlined
                             : Icons.nightlife_rounded),
                     label: Text(isWalking
                         ? 'En camino a ${destinationName ?? 'su destino'}'
-                        : isDancing
+                        : inClub
                             ? 'Salir del club'
                             : 'Enviar al club'),
                   ),
                 ),
               const SizedBox(height: 10),
+              if (inClub && onClubActivity != null)
+                Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Wrap(spacing: 8, runSpacing: 6, children: [
+                      for (final option in const [
+                        (
+                          RoutineActivity.dancing,
+                          'Bailar',
+                          Icons.music_note_rounded
+                        ),
+                        (
+                          RoutineActivity.chatting,
+                          'Conversar',
+                          Icons.forum_outlined
+                        ),
+                        (
+                          RoutineActivity.resting,
+                          'Descansar',
+                          Icons.weekend_outlined
+                        )
+                      ])
+                        ActionChip(
+                            avatar: Icon(option.$3, size: 16),
+                            label: Text(option.$2),
+                            onPressed: isWalking
+                                ? null
+                                : () => onClubActivity!(option.$1)),
+                    ])),
               if (location != null) _section('UBICACIÓN', location!),
+              if (interactionLabel != null)
+                _section('INTERACCIÓN', interactionLabel!),
               _section('DEPARTAMENTO', agent.department),
-              _section('TAREA ACTUAL (MOCK)', agent.currentTask),
+              if (workstationLabel != null)
+                _section('ESTACIÓN ASIGNADA', workstationLabel!),
+              ..._taskDetails(),
               _section('PERSONALIDAD', agent.personality),
-              const Text('HISTORIAL SIMULADO',
+              const Text('ÚLTIMOS EVENTOS DE TAREA (MOCK)',
                   style: TextStyle(
                       color: Color(0xFF86D8CD), fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
-              ...agent.recentActivity.map((item) => Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Row(children: [
-                      const Icon(Icons.check_circle_outline,
-                          size: 16, color: Color(0xFF82D3C3)),
-                      const SizedBox(width: 8),
-                      Expanded(child: Text(item)),
-                    ]),
-                  )),
+              if (task == null) const Text('Sin eventos de tarea.'),
+              for (final event
+                  in task?.events.reversed.take(5) ?? <TaskEvent>[])
+                _event(event.at, event.message),
+              const SizedBox(height: 12),
+              const Text('ÚLTIMOS EVENTOS DEL PERSONAJE',
+                  style: TextStyle(
+                      color: Color(0xFF86D8CD), fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              if (routine.events.isEmpty)
+                const Text('Aún no ha cambiado de actividad.'),
+              for (final event in routine.events.reversed.take(4))
+                _event(event.at, event.message),
               const SizedBox(height: 8),
               const Text(
-                  'Esta información es simulada. Todavía no hay backend conectado.',
+                  'Las tareas y sus avances son simulados. No se generan resultados reales ni hay un backend conectado.',
                   style: TextStyle(fontSize: 12, color: Colors.white54)),
             ],
           ),
@@ -145,6 +209,54 @@ class AgentDetailSheet extends StatelessWidget {
       ),
     );
   }
+
+  List<Widget> _taskDetails() {
+    final current = task;
+    if (current == null) {
+      return [_section('TAREA ACTUAL (MOCK)', 'Sin tarea asignada.')];
+    }
+    return [
+      _section('PROYECTO (MOCK)', current.project),
+      _section('TAREA ACTUAL (MOCK)', current.title),
+      _section('DESCRIPCIÓN', current.description),
+      Text(
+          '${current.status.label} · ${current.completedSteps}/${current.steps.length} pasos de ejemplo',
+          style: const TextStyle(color: AgentColors.activity)),
+      const SizedBox(height: 8),
+      LinearProgressIndicator(
+          value: current.progress,
+          color: AgentColors.activity,
+          backgroundColor: const Color(0xFF324C57)),
+      const SizedBox(height: 10),
+      for (final step in current.steps)
+        Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(
+                  step.status == TaskStepStatus.done
+                      ? Icons.check_circle_outline
+                      : step.status == TaskStepStatus.active
+                          ? Icons.play_circle_outline
+                          : Icons.radio_button_unchecked,
+                  size: 16,
+                  color: step.status == TaskStepStatus.active
+                      ? AgentColors.role
+                      : AgentColors.activity),
+              const SizedBox(width: 8),
+              Expanded(child: Text(step.title)),
+            ])),
+      const SizedBox(height: 8),
+    ];
+  }
+
+  Widget _event(DateTime at, String message) => Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(SimulatedClock.format(at),
+            style: const TextStyle(color: AgentColors.activity, fontSize: 12)),
+        const SizedBox(width: 9),
+        Expanded(child: Text(message, style: const TextStyle(fontSize: 12))),
+      ]));
 
   Widget _section(String title, String value) => Padding(
         padding: const EdgeInsets.only(bottom: 14),

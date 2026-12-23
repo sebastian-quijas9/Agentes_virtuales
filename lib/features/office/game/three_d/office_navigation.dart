@@ -6,11 +6,12 @@ import 'office_scene.dart';
 
 class _Obstacle {
   _Obstacle(this.x, this.z, this.halfWidth, this.halfDepth,
-      {double yaw = 0, this.wall = true})
+      {double yaw = 0, this.wall = true, this.furnitureId})
       : cosine = math.cos(yaw),
         sine = math.sin(yaw);
   final double x, z, halfWidth, halfDepth, cosine, sine;
   final bool wall;
+  final String? furnitureId;
 
   bool contains(V3 p) {
     final dx = p.x - x, dz = p.z - z;
@@ -97,9 +98,9 @@ class OfficeNavigation {
     if (_revision == scene.revision) return;
     _obstacles.clear();
     void rectangle(double x, double z, double w, double d,
-        {bool wall = true, double yaw = 0}) {
+        {bool wall = true, double yaw = 0, String? furnitureId}) {
       _obstacles.add(_Obstacle(x, z, w / 2 + radius, d / 2 + radius,
-          wall: wall, yaw: yaw));
+          wall: wall, yaw: yaw, furnitureId: furnitureId));
     }
 
     for (final door in scene.doors) {
@@ -123,7 +124,8 @@ class OfficeNavigation {
           door.hinge.z, OfficeDoor.width - .12, .08);
     }
     for (final f in scene.furniture) {
-      rectangle(f.x, f.z, f.width, f.depth, wall: false, yaw: f.yaw);
+      rectangle(f.x, f.z, f.width, f.depth,
+          wall: false, yaw: f.yaw, furnitureId: f.id);
     }
     _blocked = Uint8List(columns * rows);
     for (var i = 0; i < _blocked.length; i++) {
@@ -144,12 +146,22 @@ class OfficeNavigation {
   bool _clear(V3 a, V3 b, {bool escape = false}) => !_obstacles
       .any((o) => !(escape && !o.wall && o.contains(a)) && o.blocks(a, b));
 
-  bool segmentClear(V3 a, V3 b) {
+  bool segmentClear(V3 a, V3 b,
+      {Set<String> ignoreFurnitureIds = const {}, bool allowEscape = false}) {
     _prepare();
-    return _clear(a, b);
+    return !_obstacles.any((o) =>
+        !ignoreFurnitureIds.contains(o.furnitureId) &&
+        !(allowEscape && !o.wall && o.contains(a)) &&
+        o.blocks(a, b));
   }
 
-  int? _nearest(V3 p, {bool escape = false}) {
+  bool isWalkable(V3 position) {
+    _prepare();
+    return _free(position);
+  }
+
+  int? _nearest(V3 p,
+      {bool escape = false, bool Function(V3, V3)? extraClear}) {
     final room = roomAt(p);
     int? best;
     var distance = double.infinity;
@@ -160,7 +172,9 @@ class OfficeNavigation {
       if (room == null && roomAt(candidate) != null) continue;
       final delta = candidate - p;
       final squared = delta.dot(delta);
-      if (squared >= distance || !_clear(p, candidate, escape: escape)) {
+      if (squared >= distance ||
+          !_clear(p, candidate, escape: escape) ||
+          (extraClear != null && !extraClear(p, candidate))) {
         continue;
       }
       best = index;
@@ -171,11 +185,15 @@ class OfficeNavigation {
 
   /// Devuelve null si una puerta está bloqueada; nunca reemplaza la ruta
   /// por un traslado instantáneo ni cruza una pared para alcanzar el destino.
-  List<V3>? route(V3 start, V3 destination) {
+  List<V3>? route(V3 start, V3 destination,
+      {List<V3> avoid = const [], double separation = .9}) {
     _prepare();
-    final source = _nearest(start, escape: true);
+    bool extraClear(V3 a, V3 b) =>
+        avoid.every((p) => clearOfAgent(a, b, p, separation));
+    if (avoid.any((p) => (p - destination).length < separation)) return null;
+    final source = _nearest(start, escape: true, extraClear: extraClear);
     // Una posición de trabajo puede coincidir con una silla: terminar al lado.
-    final goal = _nearest(destination, escape: true);
+    final goal = _nearest(destination, escape: true, extraClear: extraClear);
     if (source == null || goal == null) return null;
     final costs = Float64List(columns * rows)
       ..fillRange(0, columns * rows, double.infinity);
@@ -198,10 +216,11 @@ class OfficeNavigation {
         if ((raw.first - start).length > 1e-6) raw.insert(0, start);
         if (_free(destination) &&
             _clear(raw.last, destination) &&
+            extraClear(raw.last, destination) &&
             (destination - raw.last).length > 1e-6) {
           raw.add(destination);
         }
-        return _smooth(raw);
+        return _smooth(raw, extraClear);
       }
       visited[current] = 1;
       final cx = current % columns, cz = current ~/ columns;
@@ -213,7 +232,7 @@ class OfficeNavigation {
           final next = x + z * columns;
           if (_blocked[next] != 0 || visited[next] != 0) continue;
           final from = _point(current), to = _point(next);
-          if (!_clear(from, to)) continue;
+          if (!_clear(from, to) || !extraClear(from, to)) continue;
           final cost = costs[current] + (to - from).length;
           if (cost >= costs[next]) continue;
           costs[next] = cost;
@@ -225,14 +244,32 @@ class OfficeNavigation {
     return null;
   }
 
-  List<V3> _smooth(List<V3> raw) {
+  /// Barrido de un disco: también permite separarse de un solapamiento inicial.
+  static bool clearOfAgent(V3 from, V3 to, V3 other, double separation) {
+    final delta = to - from, relative = from - other;
+    final squared = delta.dot(delta);
+    if (relative.length < separation &&
+        relative.dot(delta) >= -1e-9 &&
+        (to - other).length > relative.length + 1e-8) {
+      return true;
+    }
+    final t = squared < 1e-12
+        ? 0.0
+        : (-relative.dot(delta) / squared).clamp(0.0, 1.0);
+    return (from + delta * t - other).length >= separation - 1e-7;
+  }
+
+  List<V3> _smooth(List<V3> raw, bool Function(V3, V3) extraClear) {
     if (raw.length < 3) return raw;
     final result = <V3>[raw.first];
     var current = 0;
     while (current < raw.length - 1) {
       var farthest = current + 1;
       for (var i = current + 2; i < raw.length; i++) {
-        if (_clear(raw[current], raw[i], escape: current == 0)) farthest = i;
+        if (_clear(raw[current], raw[i], escape: current == 0) &&
+            extraClear(raw[current], raw[i])) {
+          farthest = i;
+        }
       }
       result.add(raw[farthest]);
       current = farthest;

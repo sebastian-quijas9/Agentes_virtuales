@@ -1,7 +1,7 @@
 name: nexus_lab
-description: NEXUS LAB - Oficina 3D con cámara orbital, muebles editables y club animado.
+description: NEXUS LAB - Oficina 3D con interacción física, rutinas autónomas y tareas Mock.
 publish_to: none
-version: 0.3.0+3
+version: 0.7.0+7
 
 environment:
   sdk: '>=3.5.0 <4.0.0'

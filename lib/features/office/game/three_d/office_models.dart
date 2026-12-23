@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import '../../../agents/domain/agent_states.dart';
 import 'geometry.dart';
 import 'mesh.dart';
 import 'office_scene.dart';
@@ -11,7 +12,7 @@ const oak = Color(0xFFD4B68D),
 const teal = Color(0xFF477C70), navy = Color(0xFF203E4A);
 
 class OfficeModels {
-  static final _danceFrames = <String, (V3, double, List<Mesh3?>)>{};
+  static final _danceFrames = <String, (V3, double, int, List<Mesh3?>)>{};
   static String? _djTransform;
   static List<Mesh3?> _djFrames = List.filled(48, null);
 
@@ -452,16 +453,22 @@ class OfficeModels {
   static Mesh3 agent(OfficeAgent agent, double time) {
     final frame = (time * 24).floor() % 24;
     List<Mesh3?>? frames;
-    if (agent.dancing) {
+    if (agent.animated) {
       var cached = _danceFrames[agent.profile.id];
       if (cached == null ||
           cached.$1.x != agent.position.x ||
           cached.$1.z != agent.position.z ||
-          cached.$2 != agent.heading) {
-        cached = (agent.position, agent.heading, List<Mesh3?>.filled(24, null));
+          cached.$2 != agent.heading ||
+          cached.$3 != agent.poseKey) {
+        cached = (
+          agent.position,
+          agent.heading,
+          agent.poseKey,
+          List<Mesh3?>.filled(24, null)
+        );
         _danceFrames[agent.profile.id] = cached;
       }
-      frames = cached.$3;
+      frames = cached.$4;
       if (frames[frame] != null) return frames[frame]!;
     }
     final colors = switch (agent.profile.id) {
@@ -504,6 +511,12 @@ class OfficeModels {
     final pose = agent.poseAt(agent.dancing ? frame / 24 : time);
     final body = _person(colors.$1, colors.$2, colors.$3, pose,
         walking: agent.walking,
+        working:
+            agent.workingAtDesk || agent.visualState == VisualState.working,
+        coffee: agent.socialState == SocialState.coffee,
+        seated: (agent.seatAmount * 16).round() / 16,
+        seatHeight: agent.interaction?.seatHeight ?? .745,
+        time: agent.animated ? frame / 24 : time,
         headphones: agent.profile.id == 'byte',
         glasses: ['atlas', 'echo'].contains(agent.profile.id));
     final result = MeshBuilder()
@@ -519,15 +532,24 @@ class OfficeModels {
       {bool headphones = false,
       bool glasses = false,
       bool walking = false,
+      bool working = false,
+      bool coffee = false,
+      double seated = 0,
+      double seatHeight = .745,
       bool dj = false,
       double time = 0}) {
     final m = MeshBuilder();
-    final lift = V3(0, pose.bounce, 0);
+    final lift = V3(
+        0, pose.bounce * (1 - seated) - (.99 - seatHeight - .03) * seated, 0);
+    V3 blend(V3 a, V3 b) => a * (1 - seated) + b * seated;
     for (final side in [-1.0, 1.0]) {
-      final foot = V3(side * .19, .13 + math.max(0, pose.step * side) * .4,
-          pose.step * side);
-      final knee =
-          V3(side * .19, .56 + pose.bounce * .35, .10 + pose.step.abs() * .4);
+      final foot = blend(
+          V3(side * .19, .13 + math.max(0, pose.step * side) * .4,
+              pose.step * side),
+          V3(side * .19, .13, .53));
+      final knee = blend(
+          V3(side * .19, .56 + pose.bounce * .35, .10 + pose.step.abs() * .4),
+          V3(side * .19, seatHeight - .02, .50));
       final hip = V3(side * .17, .99, 0) + lift;
       m.roundedBox(foot + const V3(0, 0, .08), .24, .17, .43, ivory,
           bevel: .075);
@@ -573,6 +595,24 @@ class OfficeModels {
       var hand = elbow +
           V3(side * (walking ? 0 : .07), -math.cos(angle + .35) * .37,
               (walking ? .06 : .10) + math.sin(angle) * (walking ? .12 : .15));
+      if (working) {
+        elbow = V3(side * .37, 1.20 + seated * .04, .16 + seated * .15) + lift;
+        hand = V3(
+                side * .23,
+                1.16 +
+                    seated * .1 +
+                    math.sin(time * math.pi * 6 + side) * .014 * seated,
+                .47 + seated * .40) +
+            lift;
+      }
+      if (coffee && side > 0) {
+        elbow = const V3(.48, 1.23, .13) + lift;
+        hand = const V3(.32, 1.50, .34) + lift;
+        m.cylinder(const V3(.32, 1.59, .34) + lift, .085, .18, ivory);
+        m.disc(const V3(.32, 1.687, .34) + lift, .065, .065,
+            const Color(0xFF604735),
+            sides: 8);
+      }
       if (dj) {
         elbow = V3(side * .50, 1.38, .35);
         hand = side < 0

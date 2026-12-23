@@ -4,7 +4,10 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import '../../../agents/domain/agent_profile.dart';
+import '../../../agents/domain/agent_states.dart';
+import '../../../simulation/domain/agent_routine.dart';
 import 'geometry.dart';
+import 'interaction_point.dart';
 
 class OfficeRoom {
   const OfficeRoom(
@@ -35,6 +38,16 @@ const officeRooms = [
 ];
 
 OfficeRoom get clubRoom => officeRooms.last;
+
+const clubDanceSpots = [
+  V3(52.5, 0, 34),
+  V3(54.5, 0, 35),
+  V3(56.5, 0, 34),
+  V3(52.5, 0, 36.5),
+  V3(56.5, 0, 36.5),
+  V3(54.5, 0, 37.5),
+  V3(54.5, 0, 32),
+];
 
 /// La abertura y el recorrido usan el mismo portal, independiente de la cámara.
 class OfficeDoor {
@@ -257,18 +270,60 @@ class OfficeAgent {
   final ListQueue<V3> _route = ListQueue();
   String? destinationRoomId;
   String? destinationName;
-  bool get walking => _route.isNotEmpty;
+  AgentRoutineStatus? _routine;
+  OfficeInteractionPoint? interaction;
+  double seatAmount = 0;
+  bool waitingForTraffic = false;
+  bool get seated => !walking && interaction?.isSeat == true;
+  bool get workingAtDesk =>
+      seated &&
+      interaction!.activities.contains(RoutineActivity.work) &&
+      _routine?.phase == RoutinePhase.active &&
+      _routine?.shiftState == ShiftState.onDuty &&
+      _routine?.plan.activity == RoutineActivity.work;
+  bool get animated => dancing || (workingAtDesk && seatAmount >= .99);
+  int get poseKey => Object.hash(
+      visualState, socialState, (seatAmount * 16).round(), interaction?.id);
+  String? get interactionLabel => interaction?.label;
+  void applyRoutine(AgentRoutineStatus status) => _routine = status;
+  bool get hasRoute => _route.isNotEmpty;
+  bool get walking => hasRoute || waitingForTraffic;
   V3? get destination => _route.isEmpty ? null : _route.last;
   List<V3> get remainingRoute => List.unmodifiable(_route);
   bool get inClub => clubRoom.contains(position.x, position.z, inset: .1);
-  bool get dancing => !walking && inClub;
-  String get activity => walking
-      ? 'CAMINANDO · ${destinationName ?? ''}'
+  bool get dancing =>
+      !walking &&
+      inClub &&
+      (_routine == null
+          ? profile.initialShift == ShiftState.freeDay
+          : _routine!.phase == RoutinePhase.active &&
+              _routine!.plan.activity == RoutineActivity.dancing);
+  VisualState get visualState => waitingForTraffic
+      ? VisualState.idle
+      : walking
+          ? VisualState.walking
+          : dancing
+              ? VisualState.dancing
+              : seated
+                  ? VisualState.sitting
+                  : _routine?.visualState ?? VisualState.idle;
+  SocialState get socialState => walking
+      ? SocialState.idle
       : dancing
-          ? 'BAILANDO'
-          : profile.workState;
+          ? SocialState.dancing
+          : _routine?.socialState ?? SocialState.idle;
+  String get activity => waitingForTraffic
+      ? 'CEDIENDO EL PASO'
+      : walking
+          ? 'CAMINANDO · ${destinationName ?? ''}'
+          : dancing
+              ? 'BAILANDO'
+              : seated
+                  ? 'SENTADO · ${(_routine?.label ?? socialState.label).toUpperCase()}'
+                  : (_routine?.label ?? socialState.label).toUpperCase();
 
   void follow(List<V3> route, OfficeRoom destinationRoom) {
+    waitingForTraffic = false;
     _route
       ..clear()
       ..addAll(route.where((p) => (p - position).length > 1e-6));

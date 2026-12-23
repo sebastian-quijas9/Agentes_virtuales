@@ -8,13 +8,21 @@ import 'package:flutter/services.dart';
 import '../../agents/data/mock_agent_repository.dart';
 import '../../agents/domain/agent_profile.dart';
 import '../../agents/presentation/agent_detail_sheet.dart';
+import '../../tasks/domain/agent_task.dart';
 import '../data/office_layout_store.dart';
 import '../game/nexus_office_game.dart';
 import '../game/three_d/office_scene.dart';
+import 'simulation_controls.dart';
 
 class OfficeScreen extends StatefulWidget {
-  const OfficeScreen({super.key, this.layoutStore});
+  const OfficeScreen(
+      {super.key,
+      this.layoutStore,
+      this.taskRepository,
+      this.autoStartSimulation = true});
   final OfficeLayoutStore? layoutStore;
+  final AgentTaskRepository? taskRepository;
+  final bool autoStartSimulation;
 
   @override
   State<OfficeScreen> createState() => _OfficeScreenState();
@@ -30,7 +38,10 @@ class _OfficeScreenState extends State<OfficeScreen> {
   void initState() {
     super.initState();
     _game = NexusOfficeGame(
-        agents: MockAgentRepository.agents, layoutStore: widget.layoutStore);
+        agents: MockAgentRepository.agents,
+        layoutStore: widget.layoutStore,
+        taskRepository: widget.taskRepository,
+        autoStartSimulation: widget.autoStartSimulation);
   }
 
   @override
@@ -96,8 +107,19 @@ class _OfficeScreenState extends State<OfficeScreen> {
         valueListenable: _game.changes,
         builder: (context, value, child) => AgentDetailSheet(
           agent: agent,
-          isDancing: runtime.dancing,
-          isWalking: runtime.walking,
+          routine: _game.simulation.routines.statusFor(agent.id),
+          task: _game.simulation.tasks.taskForAgent(agent.id),
+          visualState: runtime.visualState,
+          socialState: runtime.socialState,
+          inTransit: runtime.walking,
+          inClub: runtime.inClub,
+          interactionLabel: runtime.waitingForTraffic
+              ? 'Esperando para dejar paso'
+              : runtime.interactionLabel,
+          workstationLabel: _game.interactions.workstationFor(agent.id)?.label,
+          onClubActivity: (activity) {
+            _game.sendToClub(agent.id, activity: activity);
+          },
           destinationName: runtime.destinationName,
           location:
               _game.navigation.roomAt(runtime.position)?.name ?? 'Pasillo',
@@ -170,6 +192,24 @@ class _OfficeScreenState extends State<OfficeScreen> {
                         _showAgent(agent.profile);
                       }),
               ]),
+              const SizedBox(height: 16),
+              const Divider(),
+              ValueListenableBuilder<int>(
+                  valueListenable: _game.changes,
+                  builder: (context, value, child) => SimulationControls(
+                        simulation: _game.simulation,
+                        agents:
+                            _game.scene.agents.map((a) => a.profile).toList(),
+                        onRunningChanged: _game.setSimulationRunning,
+                        onFreeDayChanged: _game.setAgentFreeDay,
+                        onHourSelected: _game.setSimulatedHour,
+                        onInspectAgent: (id) {
+                          Navigator.pop(sheetContext);
+                          _showAgent(_game.scene.agents
+                              .firstWhere((a) => a.profile.id == id)
+                              .profile);
+                        },
+                      )),
             ],
           ),
         ),
