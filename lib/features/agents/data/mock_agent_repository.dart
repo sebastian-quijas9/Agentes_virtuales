@@ -64,7 +64,7 @@ class MockAgentRepository implements AgentRepository {
     ),
     AgentProfile(
       id: 'luna', name: 'LUNA', role: 'Coordinadora de comunidad',
-      department: 'NEXUS Club', workState: 'DÍA LIBRE',
+      department: 'Club', workState: 'DÍA LIBRE',
       socialState: 'BAILANDO',
       currentTask: 'Sin tarea laboral activa',
       personality: 'Divertida, extrovertida y entusiasta.',

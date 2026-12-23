@@ -31,7 +31,7 @@ const officeRooms = [
   OfficeRoom('operations', 'Operaciones', 18, 31, 12, 10, Color(0xFF93ADA0)),
   OfficeRoom('cafe', 'Cafetería', 33, 31, 12, 10, Color(0xFFD3B994)),
   OfficeRoom('lounge', 'Lounge', 48, 5, 11, 13, Color(0xFFA0B396)),
-  OfficeRoom('club', 'NEXUS Club', 48, 24, 13, 18, Color(0xFF8575A6)),
+  OfficeRoom('club', 'Club', 48, 24, 13, 18, Color(0xFF8575A6)),
 ];
 
 OfficeRoom get clubRoom => officeRooms.last;

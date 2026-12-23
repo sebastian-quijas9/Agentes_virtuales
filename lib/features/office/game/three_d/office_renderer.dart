@@ -332,7 +332,7 @@ class OfficeRenderer {
             center: p.point, width: text.width + 24, height: 27);
         canvas.drawRRect(
             RRect.fromRectAndRadius(rect, const Radius.circular(6)),
-            Paint()..color = const Color(0xE62A454C));
+            Paint()..color = const Color.fromARGB(239, 80, 49, 60));
         canvas.drawRRect(
             RRect.fromRectAndRadius(
                 Rect.fromLTWH(rect.left + 7, rect.top + 6, 2, 15),
